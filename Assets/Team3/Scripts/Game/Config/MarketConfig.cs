@@ -35,7 +35,7 @@ namespace Team3.Game
         };
 
         [Tooltip("取引時間（秒）の初期値")]
-        public float DefaultTradingSeconds = 600;
+        public float DefaultTradingSeconds = 180;
 
         [Tooltip("参加できる最大人数（進行役を除く）")]
         [Range(1, 100)]

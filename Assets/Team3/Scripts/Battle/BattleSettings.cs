@@ -72,19 +72,19 @@ namespace Team3.Battle
         public class RuleSettings
         {
             /// <summary>バトルロワイヤル: 範囲が縮み始めるまでの秒数。</summary>
-            public double ShrinkStartSeconds = 30;
+            public double ShrinkStartSeconds = 10;
 
             /// <summary>バトルロワイヤル: 最小まで縮むのにかかる秒数。</summary>
-            public double ShrinkSeconds = 90;
+            public double ShrinkSeconds = 60;
 
             /// <summary>バトルロワイヤル: 最終的な範囲の大きさ（最初の範囲に対する割合）。</summary>
             public double MinZoneRatio = 0.2;
 
             /// <summary>バトルロワイヤル: 決着がつかないときの制限時間（秒）。</summary>
-            public double RoyaleTimeLimitSeconds = 240;
+            public double RoyaleTimeLimitSeconds = 90;
 
             /// <summary>デスマッチ: 試合時間（秒）。</summary>
-            public double DeathmatchSeconds = 150;
+            public double DeathmatchSeconds = 90;
 
             /// <summary>デスマッチ: 倒されてから復活するまでの秒数。</summary>
             public double RespawnSeconds = 3;

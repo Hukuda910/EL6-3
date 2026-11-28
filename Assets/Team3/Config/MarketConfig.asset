@@ -63,11 +63,11 @@ MonoBehaviour:
   Battle:
     TickRate: 30
     Rules:
-      ShrinkStartSeconds: 30
-      ShrinkSeconds: 90
+      ShrinkStartSeconds: 10
+      ShrinkSeconds: 60
       MinZoneRatio: 0.2
-      RoyaleTimeLimitSeconds: 240
-      DeathmatchSeconds: 150
+      RoyaleTimeLimitSeconds: 90
+      DeathmatchSeconds: 90
       RespawnSeconds: 3
     ArenaSizePerSqrtPlayer: 330
     MinArenaSize: 1000
@@ -149,7 +149,7 @@ MonoBehaviour:
   - {r: 0.93, g: 0.4, b: 0.55, a: 1}
   - {r: 0.7, g: 0.55, b: 0.95, a: 1}
   - {r: 0.95, g: 0.85, b: 0.3, a: 1}
-  DefaultTradingSeconds: 600
+  DefaultTradingSeconds: 180
   MaxPlayers: 50
   PlayerWebUrl: https://tanaasobi.github.io/EL6-3/
   LeaderboardInterval: 2
