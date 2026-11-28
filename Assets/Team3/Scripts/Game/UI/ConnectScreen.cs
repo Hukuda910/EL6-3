@@ -72,6 +72,8 @@ namespace Team3.Game.UI
             _code.characterLimit = 12;
             _code.characterValidation = InputField.CharacterValidation.Alphanumeric;
             _code.text = PlayerPrefs.GetString(PrefCode, "");
+            string urlCode = GetQueryParameter(Application.absoluteURL, "code");
+            if (!string.IsNullOrEmpty(urlCode)) _code.text = urlCode.ToUpperInvariant();
 
             var join = UIFactory.Size(UIFactory.Button(column, "JOIN", 48, UIFactory.Accent, OnJoin), height: 140);
 
@@ -93,6 +95,24 @@ namespace Team3.Game.UI
 #else
             _buttons = new[] { join };
 #endif
+        }
+
+        /// <summary>URL のクエリ（?code=ABC123）から値を取り出す。WebGL でページの URL に参加コードを埋め込む用。</summary>
+        private static string GetQueryParameter(string url, string key)
+        {
+            if (string.IsNullOrEmpty(url)) return null;
+            int q = url.IndexOf('?');
+            if (q < 0) return null;
+            string query = url.Substring(q + 1);
+            int hash = query.IndexOf('#');
+            if (hash >= 0) query = query.Substring(0, hash);
+            foreach (var pair in query.Split('&'))
+            {
+                int eq = pair.IndexOf('=');
+                if (eq <= 0) continue;
+                if (pair.Substring(0, eq) == key) return Uri.UnescapeDataString(pair.Substring(eq + 1));
+            }
+            return null;
         }
 
         public void SetStatus(string message, bool isError = false)

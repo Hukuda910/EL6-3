@@ -55,6 +55,16 @@ Assets/Team3/
 - 複数の端末を手元で試すには、Windows ビルドを複数起動するか Multiplayer Play Mode パッケージを使う
 - 進行役画面で時間を選んで `START`。時間切れか `END` で終了し、全員に最終順位が表示される。`NEW ROUND` でやり直し
 
+## 本番の配り方（どこからでも参加できる形）
+
+- プレイヤー用（WebGL）: **Team3 > Build > Publish WebGL to GitHub Pages** で https://tanaasobi.github.io/EL6-3/ に公開
+  - 初回のみ GitHub の Settings > Pages で「Deploy from a branch」→ `gh-pages` / `(root)` を選んで Save
+  - gh-pages ブランチは毎回 1 コミットに作り直して強制 push する（履歴が増えないように）
+- 進行役用（Windows）: **Team3 > Build > Host (Windows)** → `Builds/Host/EL6th_Team3_Host.exe`
+- 進行役が `HOST GAME (Relay)` を押すと、画面に `https://tanaasobi.github.io/EL6-3/?code=参加コード` が出る。
+  プレイヤーはこの URL を開けばコードが入力済みになる
+- `MarketConfig` の `PlayerWebUrl` を空にすると、代わりに進行役 PC から同じ Wi-Fi 向けに配信する（http://PCのIP:8000/）
+
 ## 最終ゲームへのつなぎ込み
 
 取引終了時にサーバーで `MarketSession.ServerTradingFinished` が呼ばれ、資産額順の最終順位（`PlayerStanding` のリスト）が渡されます。
@@ -63,5 +73,5 @@ Assets/Team3/
 ## 既知の制約・TODO
 
 - UI は英語表記。内蔵フォントは WebGL で日本語を表示できないため、日本語にするにはフォント（例: Noto Sans JP）をプロジェクトに入れる必要がある（プレイヤー名も同様）
-- WebGL ビルドの設定（圧縮・テンプレート）、配信先（URL / QR コード）は未設定
+- 進行役画面の URL は文字表示のみ（QR コード表示は未対応）
 - 空売り・信用取引はなし（持っている分だけ売れる）

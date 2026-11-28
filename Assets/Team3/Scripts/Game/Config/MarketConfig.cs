@@ -34,6 +34,10 @@ namespace Team3.Game
         [Range(1, 100)]
         public int MaxPlayers = 50;
 
+        [Tooltip("プレイヤーがスマホで開く WebGL 版の URL（GitHub Pages）。進行役画面に「この URL?code=参加コード」として表示する。" +
+                 "空にすると、進行役 PC から同じ Wi-Fi 向けに配信する")]
+        public string PlayerWebUrl = "https://tanaasobi.github.io/EL6-3/";
+
         [Tooltip("順位表を配信する間隔（秒）")]
         public float LeaderboardInterval = 2f;
 

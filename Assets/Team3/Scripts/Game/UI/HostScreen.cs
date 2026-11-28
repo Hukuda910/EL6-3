@@ -23,6 +23,7 @@ namespace Team3.Game.UI
         private ClientMarketState _state;
 
         private Text _codeText;
+        private Text _urlText;
         private Text _playersText;
         private Text _phaseText;
         private readonly List<Button> _durationButtons = new List<Button>();
@@ -50,7 +51,8 @@ namespace Team3.Game.UI
             return screen;
         }
 
-        public void Bind(MarketSession session, string joinCode)
+        /// <param name="playerUrl">スマホで開く URL。配信していなければ null。</param>
+        public void Bind(MarketSession session, string joinCode, string playerUrl)
         {
             Unbind();
             _session = session;
@@ -61,6 +63,9 @@ namespace Team3.Game.UI
             _state.NewsAdded += OnNews;
             _state.FinalResultsReceived += OnText;
             _codeText.text = joinCode;
+            _urlText.text = string.IsNullOrEmpty(playerUrl)
+                ? "<color=#888888>Web version is not being served (build it with Team3 > Build)</color>"
+                : $"Open on phone:  <color={UIFactory.Hex(UIFactory.Accent)}>{playerUrl}</color>";
             if (session.Config != null) SelectDuration(session.Config.DefaultTradingSeconds);
             _chartsDirty = true;
             _pricesDirty = true;
@@ -107,6 +112,9 @@ namespace Team3.Game.UI
             _codeText.horizontalOverflow = HorizontalWrapMode.Overflow;
             _playersText = UIFactory.Size(UIFactory.Label(header, "", 36, TextAnchor.MiddleRight), width: 280);
             _phaseText = UIFactory.Size(UIFactory.Label(header, "", 44, TextAnchor.MiddleRight), width: 360);
+
+            _urlText = UIFactory.Size(UIFactory.Label(left, "", 34, TextAnchor.MiddleLeft), height: 50);
+            _urlText.horizontalOverflow = HorizontalWrapMode.Overflow;
 
             var controls = UIFactory.Rect("Controls", left);
             UIFactory.Size(controls, height: 80);

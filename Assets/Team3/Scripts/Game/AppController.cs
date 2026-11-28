@@ -18,6 +18,9 @@ namespace Team3.Game
         private PlayerScreen _player;
         private HostScreen _host;
         private bool _busy;
+#if !UNITY_WEBGL || UNITY_EDITOR
+        private WebGLFileServer _webServer;
+#endif
 
         private void Start()
         {
@@ -56,6 +59,7 @@ namespace Team3.Game
 
         private void OnDestroy()
         {
+            StopWebServer();
             if (NetworkManager.Singleton == null) return;
             NetworkManager.Singleton.OnClientStopped -= OnClientStopped;
             NetworkManager.Singleton.OnServerStopped -= OnServerStopped;
@@ -83,14 +87,38 @@ namespace Team3.Game
         {
             _connect.SetStatus("Creating game...");
             string code = await NetworkConnector.StartRelayServerAsync();
-            ShowHost(code);
+            // 公開 URL（GitHub Pages）があればそれを案内し、無ければ同じ Wi-Fi 向けに進行役 PC から配信する
+            string publicUrl = _session.Config != null ? _session.Config.PlayerWebUrl?.Trim() : null;
+            string baseUrl = !string.IsNullOrEmpty(publicUrl) ? publicUrl : StartWebServer();
+            ShowHost(code, baseUrl != null ? baseUrl + "?code=" + code : null);
         }
 
         private Task HostLocal()
         {
             NetworkConnector.StartLocalServer(ConnectScreen.LocalPort);
-            ShowHost("LOCAL :" + ConnectScreen.LocalPort);
+            ShowHost("LOCAL :" + ConnectScreen.LocalPort, StartWebServer());
             return Task.CompletedTask;
+        }
+
+        /// <summary>スマホ用の WebGL 版を配信し、開く URL を返す（配信できなければ null）。</summary>
+        private string StartWebServer()
+        {
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if (_webServer == null) _webServer = WebGLFileServer.TryStart();
+            if (_webServer == null) return null;
+            var urls = WebGLFileServer.GetUrls(_webServer.Port);
+            return urls.Count > 0 ? urls[0] : null;
+#else
+            return null;
+#endif
+        }
+
+        private void StopWebServer()
+        {
+#if !UNITY_WEBGL || UNITY_EDITOR
+            _webServer?.Dispose();
+            _webServer = null;
+#endif
         }
 
         private async void Run(Func<Task> action)
@@ -128,6 +156,7 @@ namespace Team3.Game
 
         private void OnServerStopped(bool wasHost)
         {
+            StopWebServer();
             if (_host.gameObject.activeSelf) ShowConnect("Game closed.");
         }
 
@@ -149,9 +178,9 @@ namespace Team3.Game
             _player.gameObject.SetActive(true);
         }
 
-        private void ShowHost(string joinCode)
+        private void ShowHost(string joinCode, string playerUrl)
         {
-            _host.Bind(_session, joinCode);
+            _host.Bind(_session, joinCode, playerUrl);
             _connect.gameObject.SetActive(false);
             _player.gameObject.SetActive(false);
             _host.gameObject.SetActive(true);
