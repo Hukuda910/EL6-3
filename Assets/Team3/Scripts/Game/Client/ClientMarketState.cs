@@ -161,10 +161,37 @@ namespace Team3.Game.Client
             FinalResultsReceived?.Invoke();
         }
 
-        public void AddEvent(int asset, float percent)
+        public const string TradingStartedText = "【開始】取引が始まりました！";
+        public const string TradingFinishedText = "【終了】取引が終了しました";
+
+        /// <summary>市場イベントを日本語のニュースにする。</summary>
+        public void AddEvent(MarketEventType type, int asset, float percent, long volume)
         {
-            string text = $"NEWS: {GetAssetName(asset)} {(percent >= 0 ? "+" : "")}{percent * 100f:0.0}%";
-            AddNews(text);
+            AddNews(DescribeEvent(GetAssetName(asset), type, percent, volume));
+        }
+
+        public static string DescribeEvent(string asset, MarketEventType type, float percent, long volume)
+        {
+            string pct = $"{(percent >= 0 ? "+" : "")}{percent * 100f:0.0}%";
+            switch (type)
+            {
+                case MarketEventType.Shock:
+                    return percent >= 0 ? $"【速報】{asset} が急騰！ {pct}" : $"【速報】{asset} が急落！ {pct}";
+                case MarketEventType.Rumor:
+                    return percent >= 0
+                        ? $"【噂】{asset} に好材料の噂。近いうちに上がりそう…？"
+                        : $"【噂】{asset} に悪材料の噂。近いうちに下がりそう…？";
+                case MarketEventType.Trend:
+                    return percent >= 0
+                        ? $"【市況】{asset} は上昇傾向（直近 {pct}）"
+                        : $"【市況】{asset} は下落傾向（直近 {pct}）";
+                case MarketEventType.Flow:
+                    return volume >= 0
+                        ? $"【需給】{asset} に買いが集まっている（{volume:+#,0}）"
+                        : $"【需給】{asset} に売りが集まっている（{volume:#,0}）";
+                default:
+                    return $"{asset} {pct}";
+            }
         }
 
         public void AddNews(string text)
@@ -183,13 +210,13 @@ namespace Team3.Game.Client
         {
             switch (result)
             {
-                case TradeResult.Success: return "OK";
-                case TradeResult.MarketClosed: return "Market is closed";
-                case TradeResult.UnknownPlayer: return "Not registered";
-                case TradeResult.InvalidAsset: return "Invalid asset";
-                case TradeResult.InvalidQuantity: return "Invalid quantity";
-                case TradeResult.InsufficientCash: return "Not enough cash";
-                case TradeResult.InsufficientHoldings: return "Not enough holdings";
+                case TradeResult.Success: return "成功";
+                case TradeResult.MarketClosed: return "今は取引できません";
+                case TradeResult.UnknownPlayer: return "参加登録されていません";
+                case TradeResult.InvalidAsset: return "銘柄が正しくありません";
+                case TradeResult.InvalidQuantity: return "数量が正しくありません";
+                case TradeResult.InsufficientCash: return "現金が足りません";
+                case TradeResult.InsufficientHoldings: return "保有数が足りません";
                 default: return result.ToString();
             }
         }

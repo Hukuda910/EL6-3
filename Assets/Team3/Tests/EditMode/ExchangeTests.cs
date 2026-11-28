@@ -214,6 +214,61 @@ namespace Team3.Market.Tests
         }
 
         [Test]
+        public void Rumor_IsFollowedByShockOnSameAsset()
+        {
+            var ex = NewExchange(configure: s =>
+            {
+                s.EventsPerMinute = 30;
+                s.RumorChance = 1;
+                s.RumorLeadMinSeconds = 5;
+                s.RumorLeadMaxSeconds = 5;
+            });
+
+            long rumorTick = -1;
+            int rumorAsset = -1;
+            for (int i = 0; i < 2000; i++)
+            {
+                foreach (var e in ex.Tick())
+                {
+                    if (rumorTick < 0 && e.Type == MarketEventType.Rumor)
+                    {
+                        rumorTick = e.Tick;
+                        rumorAsset = e.AssetIndex;
+                    }
+                    else if (rumorTick >= 0 && e.Type == MarketEventType.Shock && e.AssetIndex == rumorAsset)
+                    {
+                        Assert.AreEqual(rumorTick + 10, e.Tick, "噂の 5 秒（10 ティック）後に動く");
+                        return;
+                    }
+                }
+            }
+            Assert.Fail("噂のあとに急変動が起きなかった");
+        }
+
+        [Test]
+        public void Commentary_ReportsBuyingPressure()
+        {
+            var ex = NewExchange(configure: s =>
+            {
+                s.EventsPerMinute = 0;
+                s.CommentaryIntervalSeconds = 5;
+            });
+            ex.Tick(); // 直近の基準点
+            for (int p = 0; p < 5; p++)
+            {
+                ex.RegisterPlayer("p" + p, "P");
+                ex.ExecuteOrder("p" + p, 2, 50);
+            }
+
+            bool found = false;
+            for (int i = 0; i < 20 && !found; i++)
+                foreach (var e in ex.Tick())
+                    if (e.Type == MarketEventType.Flow && e.AssetIndex == 2 && e.Volume > 0) found = true;
+
+            Assert.IsTrue(found, "買いが集中した銘柄の需給ニュースが出る");
+        }
+
+        [Test]
         public void PriceHistory_KeepsNewestInOrder()
         {
             var h = new PriceHistory(3);

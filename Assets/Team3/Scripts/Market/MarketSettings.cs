@@ -32,6 +32,25 @@ namespace Team3.Market
         /// <summary>市場全体で 1 分あたりに起きるランダムイベント（ニュース）の平均回数。</summary>
         public double EventsPerMinute = 0.6;
 
+        /// <summary>急変動のうち、事前に噂が流れる割合（0〜1）。</summary>
+        public double RumorChance = 0.7;
+
+        /// <summary>噂の向きが当たる確率（0〜1）。外れると逆方向に動く。</summary>
+        public double RumorAccuracy = 0.75;
+
+        /// <summary>噂が流れてから実際に動くまでの秒数（下限・上限）。</summary>
+        public double RumorLeadMinSeconds = 10;
+        public double RumorLeadMaxSeconds = 25;
+
+        /// <summary>市況・需給のニュースを出す間隔（秒）。</summary>
+        public double CommentaryIntervalSeconds = 15;
+
+        /// <summary>市況・需給を判断する直近の時間（秒）。</summary>
+        public double CommentaryWindowSeconds = 30;
+
+        /// <summary>市況ニュースを出す最小の変化率（これ未満の動きは話題にしない）。</summary>
+        public double TrendNewsThreshold = 0.02;
+
         /// <summary>イベントによる価格変動幅（割合）の下限と上限。</summary>
         public double EventMinPercent = 0.04;
         public double EventMaxPercent = 0.15;

@@ -50,14 +50,33 @@ namespace Team3.Market
         }
     }
 
-    /// <summary>ランダムに発生する市場イベント（ニュース）。</summary>
+    public enum MarketEventType : byte
+    {
+        /// <summary>急変動（実際に価格が跳ねた）。Percent = 変動率。</summary>
+        Shock = 0,
+
+        /// <summary>噂（この先の急変動の予告。外れることもある）。Percent = 予想される向き（+1 / -1）。</summary>
+        Rumor = 1,
+
+        /// <summary>市況（直近の値動きの傾向）。Percent = 直近の変化率。</summary>
+        Trend = 2,
+
+        /// <summary>需給（買い・売りの偏り）。Volume = 直近の買い越し数量（負なら売り越し）。</summary>
+        Flow = 3,
+    }
+
+    /// <summary>市場イベント（ニュース）。</summary>
     public struct MarketEvent
     {
         public long Tick;
+        public MarketEventType Type;
         public int AssetIndex;
 
-        /// <summary>価格変動率。0.1 で +10%。</summary>
+        /// <summary>Shock / Trend: 変化率（0.1 で +10%）。Rumor: 予想の向き（+1 / -1）。</summary>
         public double Percent;
+
+        /// <summary>Flow: 直近の買い越し数量。</summary>
+        public long Volume;
     }
 
     /// <summary>順位表の 1 行。</summary>

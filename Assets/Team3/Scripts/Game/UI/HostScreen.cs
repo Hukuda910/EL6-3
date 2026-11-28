@@ -6,50 +6,44 @@ using Team3.Game.Client;
 using Team3.Game.Network;
 using Team3.Market;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace Team3.Game.UI
 {
     /// <summary>
     /// 進行役 PC の画面（横画面・大画面への投影を想定）。
-    /// 参加コード・全銘柄のグラフ・各パラメーターの売買傾向・ニュースを表示し、取引と戦闘の開始を操作する。
+    /// 参加受付中は QR コード・参加コードを大きく出し、取引が始まったら隠してグラフとニュースを大きく表示する。
+    /// ボタンは「次に進める」ものだけを、必要なときにだけ出す。
+    /// 各グラフの補足行に、対応する能力値・直近の売買の傾向・全員の保有数合計を出す。
     /// </summary>
     public class HostScreen : MonoBehaviour
     {
-        private static readonly int[] DurationMinutes = { 3, 5, 10, 15 };
-
-        private const float TrendWindowSeconds = 30f;
-
-        public event Action StopRequested;
         public event Action StartBattleRequested;
 
         private MarketSession _session;
         private ClientMarketState _state;
 
-        private Text _codeText;
-        private Text _urlText;
         private Text _playersText;
         private Text _phaseText;
-        private readonly List<Button> _durationButtons = new List<Button>();
-        private Button _start;
-        private Button _addTime;
-        private Button _end;
-        private Button _newRound;
-        private Button _battle;
+        private Button _action;
+        private Text _actionLabel;
         private RectTransform _grid;
         private readonly List<ChartView> _charts = new List<ChartView>();
-        private Text _trendTitle;
-        private Text _trends;
-        private float _trendTimer;
-
-        // 売買の勢いを出すための、1 秒ごとの累計出来高の記録（買い − 売り）
-        private readonly Queue<(float time, long[] net)> _flowSamples = new Queue<(float, long[])>();
         private Text _news;
 
-        private float _durationSeconds = 600;
+        // 参加受付パネル（Lobby のときだけ表示）
+        private Image _lobby;
+        private RawImage _qrImage;
+        private Text _lobbyCode;
+        private Text _lobbyUrl;
+        private Text _lobbyPlayers;
+        private Texture2D _qrTexture;
+
         private bool _pricesDirty = true;
         private bool _chartsDirty = true;
-        private bool _textDirty = true;
+        private bool _newsDirty = true;
+        private float _trendTimer;
 
         public static HostScreen Create(Transform parent)
         {
@@ -68,93 +62,97 @@ namespace Team3.Game.UI
             _state = session.LocalState;
             _state.MarketInfoChanged += OnMarketInfo;
             _state.PricesChanged += OnPrices;
-            _state.LeaderboardChanged += OnText;
             _state.NewsAdded += OnNews;
-            _state.FinalResultsReceived += OnText;
-            _codeText.text = joinCode;
-            _urlText.text = string.IsNullOrEmpty(playerUrl)
-                ? "<color=#888888>Web version is not being served (build it with Team3 > Build)</color>"
-                : $"Open on phone:  <color={UIFactory.Hex(UIFactory.Accent)}>{playerUrl}</color>";
-            if (session.Config != null) SelectDuration(session.Config.DefaultTradingSeconds);
+            if (_qrTexture != null) Destroy(_qrTexture);
+            _qrTexture = string.IsNullOrEmpty(playerUrl) ? null : UIFactory.QrTexture(playerUrl);
+            _qrImage.texture = _qrTexture;
+            UIFactory.SetActive(_qrImage, _qrTexture != null);
+            _lobbyCode.text = $"参加コード  <color={UIFactory.Hex(UIFactory.Accent)}><b>{joinCode}</b></color>";
+            _lobbyUrl.text = string.IsNullOrEmpty(playerUrl)
+                ? "<color=#888888>Web 版を配信していません（Team3 > Build で作成）</color>"
+                : playerUrl;
             _chartsDirty = true;
             _pricesDirty = true;
-            _textDirty = true;
+            _newsDirty = true;
         }
 
-        private void OnDestroy() => Unbind();
+        private void OnDestroy()
+        {
+            Unbind();
+            if (_qrTexture != null) Destroy(_qrTexture);
+        }
 
         private void Unbind()
         {
             if (_state == null) return;
             _state.MarketInfoChanged -= OnMarketInfo;
             _state.PricesChanged -= OnPrices;
-            _state.LeaderboardChanged -= OnText;
             _state.NewsAdded -= OnNews;
-            _state.FinalResultsReceived -= OnText;
             _state = null;
             _session = null;
         }
 
         private void OnMarketInfo() { _chartsDirty = true; _pricesDirty = true; }
         private void OnPrices() => _pricesDirty = true;
-        private void OnText() => _textDirty = true;
-        private void OnNews(string _) => _textDirty = true;
+        private void OnNews(string _) => _newsDirty = true;
 
         // ---------------------------------------------------------------- build
 
         private void Build(RectTransform root)
         {
-            var row = UIFactory.Rect("Row", root);
-            UIFactory.Stretch(row);
-            UIFactory.Horizontal(row, 20, 20);
+            // 画面のほぼ全部をグラフ（左）とニュース（右）に使う。見出し帯は置かず、状態はニュース欄の上に出す
+            var body = UIFactory.Rect("Body", root);
+            UIFactory.Stretch(body);
+            UIFactory.Horizontal(body, 10, 10);
 
-            // 左：ヘッダー・操作・グラフ
-            var left = UIFactory.Rect("Left", row);
-            UIFactory.Size(left, flexW: 1);
-            UIFactory.Vertical(left, 14);
+            _grid = UIFactory.Rect("Charts", body);
+            UIFactory.Size(_grid, flexW: 1);
+            UIFactory.Vertical(_grid, 10).childForceExpandHeight = true;
 
-            var header = UIFactory.Rect("Header", left);
-            UIFactory.Size(header, height: 100);
-            UIFactory.Horizontal(header, 20);
-            UIFactory.Size(UIFactory.Label(header, "JOIN CODE", 28, TextAnchor.MiddleLeft, UIFactory.SubTextColor), width: 170);
-            _codeText = UIFactory.Size(UIFactory.Label(header, "", 72, TextAnchor.MiddleLeft, UIFactory.Accent), flexW: 1);
-            _codeText.horizontalOverflow = HorizontalWrapMode.Overflow;
-            _playersText = UIFactory.Size(UIFactory.Label(header, "", 36, TextAnchor.MiddleRight), width: 280);
-            _phaseText = UIFactory.Size(UIFactory.Label(header, "", 44, TextAnchor.MiddleRight), width: 360);
+            var right = UIFactory.Rect("News", body);
+            UIFactory.Size(right, width: 560);
+            UIFactory.Vertical(right, 6);
 
-            _urlText = UIFactory.Size(UIFactory.Label(left, "", 34, TextAnchor.MiddleLeft), height: 50);
-            _urlText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var status = UIFactory.Rect("Status", right);
+            UIFactory.Size(status, height: 64);
+            UIFactory.Horizontal(status, 12);
+            _phaseText = UIFactory.Size(UIFactory.Label(status, "", 44, TextAnchor.MiddleLeft), flexW: 1);
+            _playersText = UIFactory.Size(UIFactory.Label(status, "", 30, TextAnchor.MiddleRight, UIFactory.SubTextColor), width: 180);
 
-            var controls = UIFactory.Rect("Controls", left);
-            UIFactory.Size(controls, height: 80);
-            UIFactory.Horizontal(controls, 10);
-            foreach (int m in DurationMinutes)
-            {
-                float seconds = m * 60f;
-                _durationButtons.Add(UIFactory.Size(UIFactory.Button(controls, m + " min", 28, UIFactory.PanelLight, () => SelectDuration(seconds)), width: 120));
-            }
-            UIFactory.Size(UIFactory.Rect("Gap", controls), flexW: 1);
-            _start = UIFactory.Size(UIFactory.Button(controls, "START", 32, Color.Lerp(UIFactory.Up, Color.black, 0.25f), OnStart), width: 180);
-            _addTime = UIFactory.Size(UIFactory.Button(controls, "+1 min", 28, UIFactory.PanelLight, () => _session?.AddTime(60)), width: 140);
-            _end = UIFactory.Size(UIFactory.Button(controls, "END", 32, Color.Lerp(UIFactory.Down, Color.black, 0.25f), () => _session?.EndTrading()), width: 160);
-            _battle = UIFactory.Size(UIFactory.Button(controls, "START BATTLE", 28, UIFactory.Accent, () => StartBattleRequested?.Invoke()), width: 230);
-            _newRound = UIFactory.Size(UIFactory.Button(controls, "NEW ROUND", 28, UIFactory.PanelLight, () => _session?.ResetRound()), width: 200);
-            UIFactory.Size(UIFactory.Button(controls, "QUIT", 28, UIFactory.PanelLight, () => StopRequested?.Invoke()), width: 120);
+            _action = UIFactory.Size(UIFactory.Button(right, "", 40, UIFactory.Accent, OnAction), height: 100);
+            _actionLabel = UIFactory.ButtonLabel(_action);
 
-            _grid = UIFactory.Rect("Charts", left);
-            UIFactory.Size(_grid, flexH: 1);
-            UIFactory.Vertical(_grid, 14).childForceExpandHeight = true;
+            _news = UIFactory.ScrollText(right, 32, out var newsRoot);
+            UIFactory.Size(newsRoot, flexH: 1);
+            _news.lineSpacing = 1.15f;
 
-            // 右：パラメーターの売買傾向・ニュース
-            var right = UIFactory.Rect("Right", row);
-            UIFactory.Size(right, width: 520);
-            UIFactory.Vertical(right, 10);
-            _trendTitle = UIFactory.Size(UIFactory.Label(right, "PARAMETER TRENDS", 32, TextAnchor.MiddleLeft, UIFactory.SubTextColor), height: 50);
-            _trends = UIFactory.ScrollText(right, 26, out var trendRoot);
-            UIFactory.Size(trendRoot, flexH: 3);
-            UIFactory.Size(UIFactory.Label(right, "NEWS", 32, TextAnchor.MiddleLeft, UIFactory.SubTextColor), height: 50);
-            _news = UIFactory.ScrollText(right, 24, out var newsRoot);
-            UIFactory.Size(newsRoot, flexH: 2);
+            BuildLobbyPanel(root);
+        }
+
+        /// <summary>参加受付中に出す、QR コード・参加コード・人数・取引開始ボタンの大きなパネル。</summary>
+        private void BuildLobbyPanel(RectTransform root)
+        {
+            _lobby = UIFactory.Panel("Lobby", root, UIFactory.Background);
+            UIFactory.Stretch(_lobby.rectTransform);
+            var row = UIFactory.Horizontal(_lobby.rectTransform, 60, 60);
+            row.childAlignment = TextAnchor.MiddleCenter;
+            row.childForceExpandHeight = false;
+
+            _qrImage = UIFactory.Rect("QR", _lobby.transform).gameObject.AddComponent<RawImage>();
+            UIFactory.Size(_qrImage, height: 760, width: 760);
+
+            var info = UIFactory.Rect("Info", _lobby.transform);
+            UIFactory.Size(info, height: 760, flexW: 1);
+            var col = UIFactory.Vertical(info, 24);
+            col.childAlignment = TextAnchor.MiddleLeft;
+
+            UIFactory.Size(UIFactory.Label(info, "参加受付中", 44, TextAnchor.MiddleLeft, UIFactory.SubTextColor), height: 70);
+            UIFactory.Size(UIFactory.Label(info, "スマホのカメラで QR コードを読み取って参加してください", 52, TextAnchor.MiddleLeft), height: 150);
+            _lobbyCode = UIFactory.Size(UIFactory.Label(info, "", 56, TextAnchor.MiddleLeft), height: 90);
+            _lobbyUrl = UIFactory.Size(UIFactory.Label(info, "", 28, TextAnchor.MiddleLeft, UIFactory.SubTextColor), height: 50);
+            _lobbyUrl.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _lobbyPlayers = UIFactory.Size(UIFactory.Label(info, "", 64, TextAnchor.MiddleLeft, UIFactory.Accent), height: 110);
+            UIFactory.Size(UIFactory.Button(info, "取引開始", 52, Color.Lerp(UIFactory.Up, Color.black, 0.25f), OnAction), height: 140, width: 560);
         }
 
         private void RebuildCharts()
@@ -163,41 +161,40 @@ namespace Team3.Game.UI
             _charts.Clear();
             if (_state == null || !_state.HasMarketInfo) return;
 
+            // 2 段に分け、各段のグラフは横いっぱいに広げる（空きマスを作らない）。例: 5 銘柄なら 3 + 2
             int count = _state.AssetCount;
-            int columns = count <= 4 ? 2 : 3;
-            int rows = Mathf.CeilToInt(count / (float)columns);
-            for (int r = 0; r < rows; r++)
+            int rows = count <= 3 ? 1 : 2;
+            int perRow = Mathf.CeilToInt(count / (float)rows);
+            for (int r = 0, index = 0; r < rows; r++)
             {
                 var rowRt = UIFactory.Rect("Row" + r, _grid);
                 UIFactory.Size(rowRt, flexH: 1);
-                UIFactory.Horizontal(rowRt, 14).childForceExpandWidth = true;
-                for (int c = 0; c < columns; c++)
+                UIFactory.Horizontal(rowRt, 10).childForceExpandWidth = true;
+                for (int c = 0; c < perRow && index < count; c++, index++)
                 {
-                    int index = r * columns + c;
-                    if (index >= count)
-                    {
-                        UIFactory.Size(UIFactory.Rect("Empty", rowRt), flexW: 1);
-                        continue;
-                    }
                     var chart = UIFactory.Size(ChartView.Create(rowRt, 30, 40), flexW: 1);
                     chart.Bind(index, _session.Config != null ? _session.Config.GetAssetColor(index) : Color.white);
                     _charts.Add(chart);
                 }
             }
+            _trendTimer = 0;
         }
 
         // ---------------------------------------------------------------- actions
 
-        private void SelectDuration(float seconds)
+        /// <summary>今のフェーズで次に進めるボタン（取引開始 / バトル開始）。</summary>
+        private void OnAction()
         {
-            _durationSeconds = seconds;
-            for (int i = 0; i < _durationButtons.Count; i++)
-                _durationButtons[i].image.color = Mathf.Approximately(DurationMinutes[i] * 60f, seconds) ? UIFactory.Accent : UIFactory.PanelLight;
-        }
-
-        private void OnStart()
-        {
-            _session?.StartTrading(_durationSeconds);
+            if (_session == null) return;
+            switch (_session.Phase.Value)
+            {
+                case GamePhase.Lobby:
+                    _session.StartTrading(_session.Config != null ? _session.Config.DefaultTradingSeconds : 180f);
+                    break;
+                case GamePhase.Finished:
+                    StartBattleRequested?.Invoke();
+                    break;
+            }
         }
 
         // ---------------------------------------------------------------- update
@@ -205,6 +202,14 @@ namespace Team3.Game.UI
         private void Update()
         {
             if (_session == null || _state == null || !_session.IsSpawned) return;
+
+            // デバッグ用: O キーで取引をすぐ終了する（エディタ・Development ビルドのみ）
+            if (Debug.isDebugBuild && _session.Phase.Value == GamePhase.Trading &&
+                Keyboard.current != null && Keyboard.current.oKey.wasPressedThisFrame)
+            {
+                Debug.Log("[HostScreen] O キーで取引を終了しました（デバッグ）");
+                _session.EndTrading();
+            }
 
             if (_chartsDirty && _state.HasMarketInfo)
             {
@@ -215,106 +220,72 @@ namespace Team3.Game.UI
             {
                 _pricesDirty = false;
                 foreach (var c in _charts) c.Refresh(_state);
-                _textDirty = true; // 資産額はティックごとに変わる
             }
 
             var phase = _session.Phase.Value;
-            UIFactory.SetText(_playersText, $"Players {_session.ConnectedPlayers.Value}");
+            UIFactory.SetText(_playersText, $"参加 {_session.ConnectedPlayers.Value} 人");
             switch (phase)
             {
-                case GamePhase.Lobby: UIFactory.SetText(_phaseText, "LOBBY"); break;
-                case GamePhase.Trading: UIFactory.SetText(_phaseText, "TRADING " + UIFactory.FormatTime(_session.RemainingSeconds)); break;
-                case GamePhase.Finished: UIFactory.SetText(_phaseText, "TRADING CLOSED"); break;
-                default: UIFactory.SetText(_phaseText, "BATTLE"); break;
+                case GamePhase.Lobby: UIFactory.SetText(_phaseText, "参加受付中"); break;
+                case GamePhase.Trading: UIFactory.SetText(_phaseText, "取引中 残り " + UIFactory.FormatTime(_session.RemainingSeconds)); break;
+                case GamePhase.Finished: UIFactory.SetText(_phaseText, "取引終了"); break;
+                default: UIFactory.SetText(_phaseText, "バトル"); break;
             }
 
-            _start.interactable = phase == GamePhase.Lobby;
-            _addTime.interactable = phase == GamePhase.Trading;
-            _end.interactable = phase == GamePhase.Trading;
-            _battle.interactable = phase == GamePhase.Finished;
-            _newRound.interactable = phase != GamePhase.Trading;
-            foreach (var b in _durationButtons) b.interactable = phase == GamePhase.Lobby;
+            // 参加受付中は QR のパネルを出し、それ以外は隠す
+            bool lobby = phase == GamePhase.Lobby;
+            UIFactory.SetActive(_lobby, lobby);
+            if (lobby) UIFactory.SetText(_lobbyPlayers, $"参加 {_session.ConnectedPlayers.Value} 人");
+
+            bool showAction = phase == GamePhase.Finished;
+            UIFactory.SetActive(_action, showAction);
+            if (showAction) UIFactory.SetText(_actionLabel, "バトル開始");
 
             _trendTimer -= Time.unscaledDeltaTime;
             if (_trendTimer <= 0)
             {
                 _trendTimer = 1f;
-                SampleFlow(phase);
                 RefreshTrends();
             }
 
-            if (_textDirty)
+            if (_newsDirty)
             {
-                _textDirty = false;
-                RefreshNews();
+                _newsDirty = false;
+                var sb = new StringBuilder();
+                foreach (var n in _state.News) sb.AppendLine(n);
+                UIFactory.SetText(_news, sb.ToString());
             }
         }
 
-        private void SampleFlow(GamePhase phase)
-        {
-            var exchange = _session.ServerExchange;
-            if (exchange == null) return;
-            if (phase != GamePhase.Trading)
-            {
-                if (phase == GamePhase.Lobby) _flowSamples.Clear();
-                return;
-            }
-
-            var net = new long[exchange.AssetCount];
-            for (int i = 0; i < net.Length; i++)
-            {
-                var a = exchange.GetAsset(i);
-                net[i] = a.VolumeBought - a.VolumeSold;
-            }
-            float now = Time.unscaledTime;
-            _flowSamples.Enqueue((now, net));
-            while (_flowSamples.Count > 1 && now - _flowSamples.Peek().time > TrendWindowSeconds) _flowSamples.Dequeue();
-        }
-
-        /// <summary>銘柄（パラメーター）ごとの価格・直近の売買の勢い・全員の保有数合計を表示する。</summary>
+        /// <summary>各グラフの補足行: 対応する能力値・直近の売買の傾向・全員の保有数合計。</summary>
         private void RefreshTrends()
         {
             var exchange = _session.ServerExchange;
-            if (exchange == null || !_state.HasMarketInfo) return;
             var config = _session.Config;
+            if (exchange == null) return;
 
-            long[] oldest = _flowSamples.Count > 0 ? _flowSamples.Peek().net : null;
-            var sb = new StringBuilder();
-            for (int i = 0; i < exchange.AssetCount; i++)
+            foreach (var chart in _charts)
             {
-                var asset = exchange.GetAsset(i);
+                int i = chart.Asset;
+                if (i < 0 || i >= exchange.AssetCount) continue;
+
                 long total = 0;
                 foreach (var p in exchange.Players) total += p.GetHolding(i);
-                long flow = oldest != null && i < oldest.Length ? (asset.VolumeBought - asset.VolumeSold) - oldest[i] : 0;
-
-                float change = _state.GetChange(i);
-                Color color = config != null ? config.GetAssetColor(i) : Color.white;
-                string arrow = flow > 0 ? $"<color={UIFactory.Hex(UIFactory.Up)}>▲ BUY +{flow}</color>"
-                    : flow < 0 ? $"<color={UIFactory.Hex(UIFactory.Down)}>▼ SELL {flow}</color>"
-                    : "<color=#888888>- flat</color>";
-
-                sb.Append($"<color={UIFactory.Hex(color)}><b>{asset.Name}</b></color>  {UIFactory.FormatPrice((float)asset.Price)}  ");
-                sb.AppendLine($"<color={UIFactory.Hex(UIFactory.ChangeColor(change))}>{UIFactory.FormatChange(change)}</color>");
-                if (config != null) sb.AppendLine($"<size=22><color=#9aa0aa>{StatNames(config.Battle, i)}</color></size>");
-                sb.AppendLine($"  {arrow}<size=22><color=#9aa0aa> /{TrendWindowSeconds:0}s</color></size>   Held {total:#,0}");
-                sb.AppendLine();
+                long flow = exchange.GetRecentNetFlow(i);
+                string trend = flow > 0 ? $"<color={UIFactory.Hex(UIFactory.Up)}>▲ 買い優勢 +{flow:#,0}</color>"
+                    : flow < 0 ? $"<color={UIFactory.Hex(UIFactory.Down)}>▼ 売り優勢 {flow:#,0}</color>"
+                    : "― 様子見";
+                string stats = config != null ? StatNames(config.Battle, i) : "";
+                chart.SetSubtitle($"{stats}    {trend}    全員の保有 {total:#,0}");
             }
-            UIFactory.SetText(_trends, sb.ToString());
         }
 
-        private static string StatNames(BattleSettings battle, int assetIndex)
+        public static string StatNames(BattleSettings battle, int assetIndex)
         {
             var names = new List<string>();
             foreach (var g in battle.Stats)
                 if (g.AssetIndex == assetIndex) names.Add(BattleSettings.StatLabel(g.Stat));
-            return string.Join(" / ", names);
-        }
-
-        private void RefreshNews()
-        {
-            var sb = new StringBuilder();
-            foreach (var n in _state.News) sb.AppendLine(n);
-            UIFactory.SetText(_news, sb.ToString());
+            return string.Join("・", names);
         }
     }
 }
