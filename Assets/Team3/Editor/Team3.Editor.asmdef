@@ -3,6 +3,8 @@
     "rootNamespace": "Team3.EditorTools",
     "references": [
         "Team3.Game",
+        "Team3.Battle",
+        "Team3.Market",
         "Unity.Netcode.Runtime",
         "Unity.Networking.Transport"
     ],

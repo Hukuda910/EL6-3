@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Team3.Battle;
 using Team3.Market;
 using UnityEngine;
 
@@ -15,6 +16,12 @@ namespace Team3.Game
 
         [Tooltip("銘柄（取引グラフ）。3〜6 個")]
         public List<AssetProfile> Assets = DefaultAssets();
+
+        [Tooltip("戦闘のパラメータ（能力値の伸び方・ルールの時間など）")]
+        public BattleSettings Battle = new BattleSettings();
+
+        [Tooltip("戦闘開始前のカウントダウン（秒）")]
+        public float BattleCountdownSeconds = 3f;
 
         [Tooltip("グラフや UI での銘柄ごとの色。足りない分は既定色")]
         public List<Color> AssetColors = new List<Color>
@@ -51,11 +58,13 @@ namespace Team3.Game
         {
             return new List<AssetProfile>
             {
+                // 5 つの能力グループ。保有数がそのまま戦闘の能力値になる（BattleSettings.Stats で対応付け）。
                 // 名前, 初期価格, トレンドのブレ, ノイズ, 流動性(金額), ニュースの効き
-                new AssetProfile("ALPHA", 100, 0.002, 0.003, 40000, 0.5),   // 安定
-                new AssetProfile("BRAVO", 50, 0.004, 0.006, 25000, 1.0),    // 標準
-                new AssetProfile("CHARLIE", 200, 0.003, 0.009, 30000, 1.0), // ギザギザ
-                new AssetProfile("DELTA", 20, 0.006, 0.010, 15000, 1.5),    // ハイリスク・プレイヤーの売買で動きやすい
+                new AssetProfile("BODY", 100, 0.003, 0.005, 30000, 1.0),   // 最大体力・体当たり
+                new AssetProfile("MOTION", 100, 0.004, 0.006, 25000, 1.0), // 移動速度・防御・反動抑制
+                new AssetProfile("POWER", 100, 0.005, 0.008, 20000, 1.2),  // 弾の威力・射程・ノックバック
+                new AssetProfile("GUN", 100, 0.004, 0.007, 25000, 1.0),    // 弾速・連射・旋回
+                new AssetProfile("SIZE", 100, 0.003, 0.005, 35000, 0.8),   // 球の大きさ・弾の体力
             };
         }
 

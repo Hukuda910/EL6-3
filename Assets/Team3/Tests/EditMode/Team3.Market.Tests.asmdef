@@ -3,6 +3,7 @@
     "rootNamespace": "Team3.Market.Tests",
     "references": [
         "Team3.Market",
+        "Team3.Battle",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

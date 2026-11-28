@@ -25,34 +25,123 @@ MonoBehaviour:
     MinPrice: 1
     Seed: 0
   Assets:
-  - Name: ALPHA
+  - Name: BODY
     InitialPrice: 100
-    TrendVolatility: 0.002
-    NoiseVolatility: 0.003
+    TrendVolatility: 0.003
+    NoiseVolatility: 0.005
     MeanReversion: 0.05
-    Liquidity: 40000
-    EventSensitivity: 0.5
-  - Name: BRAVO
-    InitialPrice: 50
+    Liquidity: 30000
+    EventSensitivity: 1
+  - Name: MOTION
+    InitialPrice: 100
     TrendVolatility: 0.004
     NoiseVolatility: 0.006
     MeanReversion: 0.05
     Liquidity: 25000
     EventSensitivity: 1
-  - Name: CHARLIE
-    InitialPrice: 200
-    TrendVolatility: 0.003
-    NoiseVolatility: 0.009
+  - Name: POWER
+    InitialPrice: 100
+    TrendVolatility: 0.005
+    NoiseVolatility: 0.008
     MeanReversion: 0.05
-    Liquidity: 30000
+    Liquidity: 20000
+    EventSensitivity: 1.2
+  - Name: GUN
+    InitialPrice: 100
+    TrendVolatility: 0.004
+    NoiseVolatility: 0.007
+    MeanReversion: 0.05
+    Liquidity: 25000
     EventSensitivity: 1
-  - Name: DELTA
-    InitialPrice: 20
-    TrendVolatility: 0.006
-    NoiseVolatility: 0.01
+  - Name: SIZE
+    InitialPrice: 100
+    TrendVolatility: 0.003
+    NoiseVolatility: 0.005
     MeanReversion: 0.05
-    Liquidity: 15000
-    EventSensitivity: 1.5
+    Liquidity: 35000
+    EventSensitivity: 0.8
+  Battle:
+    TickRate: 30
+    Rules:
+      ShrinkStartSeconds: 30
+      ShrinkSeconds: 90
+      MinZoneRatio: 0.2
+      RoyaleTimeLimitSeconds: 240
+      DeathmatchSeconds: 150
+      RespawnSeconds: 3
+    ArenaSizePerSqrtPlayer: 330
+    MinArenaSize: 1000
+    FireRecoil: 30
+    KnockbackRetainPerSecond: 0.08
+    BulletRadius: 7
+    MaxBullets: 3000
+    Stats:
+    - Stat: 0
+      AssetIndex: 0
+      Base: 100
+      PerUnit: 2
+      Max: 1000
+    - Stat: 1
+      AssetIndex: 0
+      Base: 10
+      PerUnit: 0.3
+      Max: 200
+    - Stat: 2
+      AssetIndex: 1
+      Base: 80
+      PerUnit: 0.8
+      Max: 400
+    - Stat: 3
+      AssetIndex: 1
+      Base: 0
+      PerUnit: 0.05
+      Max: 30
+    - Stat: 4
+      AssetIndex: 1
+      Base: 0
+      PerUnit: 0.006
+      Max: 0.9
+    - Stat: 5
+      AssetIndex: 2
+      Base: 8
+      PerUnit: 0.12
+      Max: 200
+    - Stat: 6
+      AssetIndex: 2
+      Base: 350
+      PerUnit: 4
+      Max: 2000
+    - Stat: 7
+      AssetIndex: 2
+      Base: 40
+      PerUnit: 1.5
+      Max: 600
+    - Stat: 8
+      AssetIndex: 3
+      Base: 250
+      PerUnit: 3
+      Max: 1200
+    - Stat: 9
+      AssetIndex: 3
+      Base: 1.5
+      PerUnit: 0.04
+      Max: 12
+    - Stat: 10
+      AssetIndex: 3
+      Base: 90
+      PerUnit: 2.5
+      Max: 720
+    - Stat: 11
+      AssetIndex: 4
+      Base: 22
+      PerUnit: 0.25
+      Max: 90
+    - Stat: 12
+      AssetIndex: 4
+      Base: 5
+      PerUnit: 0.2
+      Max: 200
+  BattleCountdownSeconds: 3
   AssetColors:
   - {r: 0.3, g: 0.69, b: 0.96, a: 1}
   - {r: 0.98, g: 0.62, b: 0.25, a: 1}
@@ -62,4 +151,5 @@ MonoBehaviour:
   - {r: 0.95, g: 0.85, b: 0.3, a: 1}
   DefaultTradingSeconds: 600
   MaxPlayers: 50
+  PlayerWebUrl: https://tanaasobi.github.io/EL6-3/
   LeaderboardInterval: 2

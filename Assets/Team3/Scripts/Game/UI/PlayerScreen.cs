@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Text;
+using Team3.Battle;
 using Team3.Game.Client;
 using Team3.Game.Network;
 using Team3.Market;
@@ -106,7 +107,7 @@ namespace Team3.Game.UI
 
             _chart = UIFactory.Size(ChartView.Create(main, 36, 48), flexH: 1);
 
-            _holdingText = UIFactory.Size(UIFactory.Label(main, "", 32, TextAnchor.MiddleLeft), height: 90);
+            _holdingText = UIFactory.Size(UIFactory.Label(main, "", 30, TextAnchor.MiddleLeft), height: 150);
             _holdingText.verticalOverflow = VerticalWrapMode.Overflow;
 
             var qtyRow = UIFactory.Rect("Quantity", main);
@@ -276,12 +277,12 @@ namespace Team3.Game.UI
 
             var p = _state.Portfolio;
             UIFactory.SetText(_nameText, p.DisplayName);
-            UIFactory.SetText(_rankText, _state.MyRank > 0 ? $"#{_state.MyRank} / {_state.PlayerCount}" : "");
+            UIFactory.SetText(_rankText, $"{_session.ConnectedPlayers.Value} players");
             switch (phase)
             {
                 case GamePhase.Lobby: UIFactory.SetText(_timerText, "WAITING"); break;
                 case GamePhase.Trading: UIFactory.SetText(_timerText, UIFactory.FormatTime(_session.RemainingSeconds)); break;
-                default: UIFactory.SetText(_timerText, "FINISHED"); break;
+                default: UIFactory.SetText(_timerText, "CLOSED"); break;
             }
 
             float price = _state.GetPrice(_selectedAsset);
@@ -294,7 +295,8 @@ namespace Team3.Game.UI
                 pl = $"  <color={UIFactory.Hex(UIFactory.ChangeColor(plRate))}>{UIFactory.FormatChange(plRate)}</color>";
             }
             UIFactory.SetText(_holdingText,
-                $"Holding: {holding}   Avg: {(holding > 0 ? UIFactory.FormatPrice(avg) : "-")}{pl}\nValue: {UIFactory.FormatMoney(holding * (double)price)}");
+                $"Holding: {holding}   Avg: {(holding > 0 ? UIFactory.FormatPrice(avg) : "-")}{pl}   Value: {UIFactory.FormatMoney(holding * (double)price)}\n" +
+                StatPreview(_selectedAsset));
 
             float spread = _state.Info.SpreadRate;
             UIFactory.SetText(UIFactory.ButtonLabel(_buy), $"BUY {_quantity}\n<size=28>~{UIFactory.FormatMoney(_quantity * price * (1 + spread))}</size>");
@@ -311,7 +313,57 @@ namespace Team3.Game.UI
 
             // 一時的なメッセージが切れたら、状況に応じた案内に戻す
             if (Time.unscaledTime >= _statusUntil)
-                UIFactory.SetText(_statusText, phase == GamePhase.Lobby ? "Waiting for the game master to start..." : "");
+                UIFactory.SetText(_statusText, phase == GamePhase.Lobby ? "Waiting for the game master to start..."
+                    : phase == GamePhase.Finished ? "Trading closed. The battle starts soon!" : "");
+        }
+
+        /// <summary>選択中の銘柄の保有数で、戦闘の能力値がいくつになるか。</summary>
+        private string StatPreview(int asset)
+        {
+            var config = _session.Config;
+            if (config == null) return "";
+            var values = config.Battle.EvaluateStats(_state.Portfolio.Holdings);
+            var sb = new StringBuilder("<color=#9aa0aa>Battle:</color> ");
+            bool first = true;
+            foreach (var g in config.Battle.Stats)
+            {
+                if (g.AssetIndex != asset) continue;
+                if (!first) sb.Append("   ");
+                first = false;
+                sb.Append($"{BattleSettings.StatLabel(g.Stat)} <b>{FormatStat(g.Stat, values[(int)g.Stat])}</b>");
+                sb.Append($"<size=22><color=#9aa0aa> (+{FormatStat(g.Stat, g.PerUnit)}/unit)</color></size>");
+            }
+            return sb.ToString();
+        }
+
+        public static string FormatStat(StatType stat, double value)
+        {
+            switch (stat)
+            {
+                case StatType.KnockbackResist: return (value * 100).ToString("0.#") + "%";
+                case StatType.FireRate: return value.ToString("0.##") + "/s";
+                default: return value >= 100 ? value.ToString("0") : value.ToString("0.##");
+            }
+        }
+
+        /// <summary>取引終了時に表示する、自分の戦闘能力値の一覧。</summary>
+        private string StatSummary()
+        {
+            var config = _session.Config;
+            if (config == null) return "";
+            var values = config.Battle.EvaluateStats(_state.Portfolio.Holdings);
+            var sb = new StringBuilder();
+            for (int a = 0; a < _state.AssetCount; a++)
+            {
+                Color color = config.GetAssetColor(a);
+                sb.AppendLine($"<color={UIFactory.Hex(color)}><b>{_state.GetAssetName(a)}</b></color>  x{_state.GetHolding(a)}");
+                foreach (var g in config.Battle.Stats)
+                {
+                    if (g.AssetIndex != a) continue;
+                    sb.AppendLine($"    {BattleSettings.StatLabel(g.Stat)}  <b>{FormatStat(g.Stat, values[(int)g.Stat])}</b>");
+                }
+            }
+            return sb.ToString();
         }
 
         private void UpdateOverlay(bool ready, GamePhase phase)
@@ -325,22 +377,13 @@ namespace Team3.Game.UI
                 return;
             }
 
-            bool showResults = phase == GamePhase.Finished && _state.FinalResults != null && !_resultsDismissed;
-            UIFactory.SetActive(_overlay, showResults);
-            if (!showResults) return;
+            bool showSummary = phase == GamePhase.Finished && !_resultsDismissed;
+            UIFactory.SetActive(_overlay, showSummary);
+            if (!showSummary) return;
 
             UIFactory.SetActive(_overlayClose, true);
-            int myRank = 0;
-            var sb = new StringBuilder();
-            foreach (var e in _state.FinalResults)
-            {
-                bool me = e.PlayerId == _session.LocalPlayerId;
-                if (me) myRank = e.Rank;
-                string line = $"{e.Rank,3}. {e.DisplayName}  {UIFactory.FormatMoney(e.NetWorth)}";
-                sb.AppendLine(me ? $"<color={UIFactory.Hex(UIFactory.Accent)}><b>{line}  (YOU)</b></color>" : line);
-            }
-            UIFactory.SetText(_overlayTitle, myRank > 0 ? $"RESULT  #{myRank}" : "RESULT");
-            UIFactory.SetText(_overlayBody, sb.ToString());
+            UIFactory.SetText(_overlayTitle, "TRADING CLOSED");
+            UIFactory.SetText(_overlayBody, "Your battle stats:\n\n" + StatSummary() + "\nWaiting for the battle to start...");
         }
     }
 }

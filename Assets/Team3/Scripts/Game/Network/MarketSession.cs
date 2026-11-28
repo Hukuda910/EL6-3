@@ -42,6 +42,9 @@ namespace Team3.Game.Network
         /// <summary>サーバーで取引が終了したときに呼ばれる。最終順位（＝最終的な数値）を次のゲームへ渡すためのフック。</summary>
         public event Action<IReadOnlyList<PlayerStanding>> ServerTradingFinished;
 
+        /// <summary>サーバーでプレイヤーの登録（参加・再接続）が済んだとき。戦闘中の途中参加者へ戦闘データを送る用。</summary>
+        public event Action<ulong> ServerPlayerRegistered;
+
         /// <summary>このクライアントのサーバー上の番号（順位表で自分を見分ける用）。未登録は -1。</summary>
         public int LocalPlayerId { get; private set; } = -1;
 
@@ -127,7 +130,7 @@ namespace Team3.Game.Network
         {
             if (!IsServer || _exchange == null) return;
             if (Phase.Value == GamePhase.Trading) return;
-            if (Phase.Value == GamePhase.Finished) ResetRound();
+            if (Phase.Value != GamePhase.Lobby) ResetRound();
 
             _exchange.OpenTrading();
             _tickAccumulator = 0;
@@ -139,6 +142,18 @@ namespace Team3.Game.Network
             OpenPricesRpc(open);
             LocalState.SetOpenPrices(open);
             LocalState.AddNews("Trading started");
+        }
+
+        /// <summary>フェーズを切り替える（サーバーのみ。戦闘フェーズは BattleSession が使う）。</summary>
+        public void SetPhase(GamePhase phase)
+        {
+            if (IsServer) Phase.Value = phase;
+        }
+
+        /// <summary>プレイヤーキーからサーバー上の番号を引く（サーバーのみ）。見つからなければ -1。</summary>
+        public int GetPlayerId(string playerKey)
+        {
+            return playerKey != null && _keyToPlayerId.TryGetValue(playerKey, out int id) ? id : -1;
         }
 
         /// <summary>残り時間を延長・短縮する（サーバーのみ）。</summary>
@@ -272,6 +287,7 @@ namespace Team3.Game.Network
             LocalState.SetLeaderboard(ToEntries(_exchange.GetStandings(), int.MaxValue), 0, _exchange.Players.Count);
             LocalState.AddNews(isNew ? $"{name} joined" : $"{name} reconnected");
             Debug.Log($"[MarketSession] {(isNew ? "join" : "rejoin")}: {name} (client {sender})");
+            ServerPlayerRegistered?.Invoke(sender);
         }
 
         private void OnServerClientDisconnected(ulong clientId)

@@ -1,7 +1,9 @@
 using System;
 using System.Threading.Tasks;
+using Team3.Game.Battle;
 using Team3.Game.Network;
 using Team3.Game.UI;
+using Team3.Market;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -9,6 +11,7 @@ namespace Team3.Game
 {
     /// <summary>
     /// アプリ全体の入口。UI を組み立て、接続画面 → プレイヤー画面 / 進行役画面 を切り替える。
+    /// 戦闘フェーズの間は取引画面を隠し、戦闘画面（BattleView）と HUD を表示する。
     /// </summary>
     public class AppController : MonoBehaviour
     {
@@ -17,7 +20,17 @@ namespace Team3.Game
         private ConnectScreen _connect;
         private PlayerScreen _player;
         private HostScreen _host;
+        private BattleHud _battleHud;
+        private GameObject _background;
+        private Mode _mode = Mode.Connect;
         private bool _busy;
+
+        private enum Mode
+        {
+            Connect,
+            Player,
+            Host,
+        }
 #if !UNITY_WEBGL || UNITY_EDITOR
         private WebGLFileServer _webServer;
 #endif
@@ -39,16 +52,22 @@ namespace Team3.Game
             var canvas = UIFactory.CreateCanvas("UI", new Vector2(1080, 1920));
             var bg = UIFactory.Panel("Background", canvas.transform, UIFactory.Background);
             UIFactory.Stretch(bg.rectTransform);
+            _background = bg.gameObject;
 
+            BattleView.Create();
             _connect = ConnectScreen.Create(canvas.transform);
             _player = PlayerScreen.Create(canvas.transform);
             _host = HostScreen.Create(canvas.transform);
+            _battleHud = BattleHud.Create(canvas.transform);
 
             _connect.JoinRequested += (name, code) => Run(() => JoinRelay(name, code));
             _connect.HostRelayRequested += () => Run(HostRelay);
             _connect.LocalHostRequested += () => Run(HostLocal);
             _connect.LocalJoinRequested += (name, address) => Run(() => JoinLocal(name, address));
             _host.StopRequested += () => NetworkConnector.Shutdown();
+            _host.StartBattleRequested += () => BattleSession.Instance?.StartBattle();
+            _battleHud.NewRoundRequested += () => _session.ResetRound();
+            _battleHud.QuitRequested += () => NetworkConnector.Shutdown();
 
             NetworkManager.Singleton.OnClientStopped += OnClientStopped;
             NetworkManager.Singleton.OnServerStopped += OnServerStopped;
@@ -147,7 +166,7 @@ namespace Team3.Game
 
         private void OnClientStopped(bool wasHost)
         {
-            if (_player.gameObject.activeSelf)
+            if (_mode == Mode.Player)
             {
                 string reason = NetworkManager.Singleton.DisconnectReason;
                 ShowConnect(string.IsNullOrEmpty(reason) ? "Disconnected. Enter the code again to rejoin." : "Disconnected: " + reason, true);
@@ -157,33 +176,60 @@ namespace Team3.Game
         private void OnServerStopped(bool wasHost)
         {
             StopWebServer();
-            if (_host.gameObject.activeSelf) ShowConnect("Game closed.");
+            if (_mode == Mode.Host) ShowConnect("Game closed.");
         }
 
         // ---------------------------------------------------------------- screens
 
         private void ShowConnect(string message, bool isError = false)
         {
-            _connect.gameObject.SetActive(true);
-            _player.gameObject.SetActive(false);
-            _host.gameObject.SetActive(false);
+            _mode = Mode.Connect;
             _connect.SetStatus(message, isError);
+            ApplyScreens();
         }
 
         private void ShowPlayer()
         {
             _player.Bind(_session);
-            _connect.gameObject.SetActive(false);
-            _host.gameObject.SetActive(false);
-            _player.gameObject.SetActive(true);
+            _mode = Mode.Player;
+            ApplyScreens();
         }
 
         private void ShowHost(string joinCode, string playerUrl)
         {
             _host.Bind(_session, joinCode, playerUrl);
-            _connect.gameObject.SetActive(false);
-            _player.gameObject.SetActive(false);
-            _host.gameObject.SetActive(true);
+            _battleHud.Bind(isHost: true);
+            _mode = Mode.Host;
+            ApplyScreens();
+        }
+
+        private void Update()
+        {
+            if (_connect != null) ApplyScreens();
+        }
+
+        /// <summary>今のモードとフェーズに合わせて画面の表示を切り替える。</summary>
+        private void ApplyScreens()
+        {
+            bool battle = false;
+            if (_mode != Mode.Connect && _session != null && _session.IsSpawned && BattleSession.Instance != null)
+            {
+                var phase = _session.Phase.Value;
+                battle = (phase == GamePhase.Battle || phase == GamePhase.BattleResult) && BattleSession.Instance.Simulation != null;
+            }
+
+            if (_mode == Mode.Player && battle && !_battleHud.gameObject.activeSelf) _battleHud.Bind(isHost: false);
+
+            SetActive(_background, !battle);
+            SetActive(_connect.gameObject, _mode == Mode.Connect);
+            SetActive(_player.gameObject, _mode == Mode.Player && !battle);
+            SetActive(_host.gameObject, _mode == Mode.Host && !battle);
+            SetActive(_battleHud.gameObject, battle);
+        }
+
+        private static void SetActive(GameObject go, bool active)
+        {
+            if (go.activeSelf != active) go.SetActive(active);
         }
     }
 }

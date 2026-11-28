@@ -40,6 +40,15 @@ namespace Team3.EditorTools
                 AssetDatabase.SaveAssets();
                 config = AssetDatabase.LoadAssetAtPath<MarketConfig>(ConfigPath);
             }
+            else if (!HasDefaultAssetNames(config) &&
+                     EditorUtility.DisplayDialog("Team3",
+                         "MarketConfig の銘柄が、戦闘パラメーター用の 5 銘柄（BODY / MOTION / POWER / GUN / SIZE）と違います。\n" +
+                         "既定の 5 銘柄に置き換えますか？（他の設定はそのまま）", "置き換える", "そのまま"))
+            {
+                config.Assets = MarketConfig.DefaultAssets();
+                EditorUtility.SetDirty(config);
+                AssetDatabase.SaveAssets();
+            }
 
             var cameraGo = new GameObject("Main Camera", typeof(Camera));
             cameraGo.tag = "MainCamera";
@@ -60,6 +69,7 @@ namespace Team3.EditorTools
             var sessionGo = new GameObject("MarketSession");
             sessionGo.AddComponent<NetworkObject>();
             var session = sessionGo.AddComponent<MarketSession>();
+            sessionGo.AddComponent<BattleSession>();
             var so = new SerializedObject(session);
             so.FindProperty("_config").objectReferenceValue = config;
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -86,10 +96,12 @@ namespace Team3.EditorTools
             if (session.Config == null)
                 Debug.LogError("[Team3] MarketSession に MarketConfig を設定できませんでした。インスペクタで設定してください。");
 
-            // ビルド対象の先頭にする
-            var scenes = new List<EditorBuildSettingsScene> { new EditorBuildSettingsScene(ScenePath, true) };
-            scenes.AddRange(EditorBuildSettings.scenes.Where(s => s.path != ScenePath));
-            EditorBuildSettings.scenes = scenes.ToArray();
+            // ビルド対象に無ければ末尾に追加する（チームのシーン順は崩さない。Team3 > Build は Main.unity を直接指定する）
+            if (EditorBuildSettings.scenes.All(s => s.path != ScenePath))
+            {
+                var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes) { new EditorBuildSettingsScene(ScenePath, true) };
+                EditorBuildSettings.scenes = scenes.ToArray();
+            }
 
             // スマホのブラウザでも縦横どちらでも遊べるように
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
@@ -98,6 +110,15 @@ namespace Team3.EditorTools
             AssetDatabase.SaveAssets();
             Selection.activeObject = config;
             Debug.Log($"[Team3] シーンを作成しました: {ScenePath}（設定: {ConfigPath}）");
+        }
+
+        private static bool HasDefaultAssetNames(MarketConfig config)
+        {
+            var defaults = MarketConfig.DefaultAssets();
+            if (config.Assets == null || config.Assets.Count != defaults.Count) return false;
+            for (int i = 0; i < defaults.Count; i++)
+                if (config.Assets[i].Name != defaults[i].Name) return false;
+            return true;
         }
 
         private static void EnsureFolder(string path)
