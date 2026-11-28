@@ -255,6 +255,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Team3.Game::Team3.Game.AppController
   _session: {fileID: 1933762860}
+  _startLocalTestMode: 0
+  _battleBgm: {fileID: 0}
+  _shotSound: {fileID: 0}
+  _killSound: {fileID: 0}
+  _deathSound: {fileID: 0}
+  _bgmVolume: 0.55
+  _sfxVolume: 0.8
 --- !u!4 &1617406039
 Transform:
   m_ObjectHideFlags: 0
