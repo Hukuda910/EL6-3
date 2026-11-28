@@ -6,13 +6,15 @@ using Team3.Game.Client;
 using Team3.Game.Network;
 using Team3.Market;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace Team3.Game.UI
 {
     /// <summary>
     /// 進行役 PC の画面（横画面・大画面への投影を想定）。
-    /// グラフとニュースを大きく表示する。ボタンは「次に進める」ものだけを、必要なときにだけ出す。
+    /// 参加受付中は QR コード・参加コードを大きく出し、取引が始まったら隠してグラフとニュースを大きく表示する。
+    /// ボタンは「次に進める」ものだけを、必要なときにだけ出す。
     /// 各グラフの補足行に、対応する能力値・直近の売買の傾向・全員の保有数合計を出す。
     /// </summary>
     public class HostScreen : MonoBehaviour
@@ -22,8 +24,6 @@ namespace Team3.Game.UI
         private MarketSession _session;
         private ClientMarketState _state;
 
-        private Text _codeText;
-        private Text _urlText;
         private Text _playersText;
         private Text _phaseText;
         private Button _action;
@@ -31,6 +31,14 @@ namespace Team3.Game.UI
         private RectTransform _grid;
         private readonly List<ChartView> _charts = new List<ChartView>();
         private Text _news;
+
+        // 参加受付パネル（Lobby のときだけ表示）
+        private Image _lobby;
+        private RawImage _qrImage;
+        private Text _lobbyCode;
+        private Text _lobbyUrl;
+        private Text _lobbyPlayers;
+        private Texture2D _qrTexture;
 
         private bool _pricesDirty = true;
         private bool _chartsDirty = true;
@@ -55,16 +63,24 @@ namespace Team3.Game.UI
             _state.MarketInfoChanged += OnMarketInfo;
             _state.PricesChanged += OnPrices;
             _state.NewsAdded += OnNews;
-            _codeText.text = joinCode;
-            _urlText.text = string.IsNullOrEmpty(playerUrl)
+            if (_qrTexture != null) Destroy(_qrTexture);
+            _qrTexture = string.IsNullOrEmpty(playerUrl) ? null : UIFactory.QrTexture(playerUrl);
+            _qrImage.texture = _qrTexture;
+            UIFactory.SetActive(_qrImage, _qrTexture != null);
+            _lobbyCode.text = $"参加コード  <color={UIFactory.Hex(UIFactory.Accent)}><b>{joinCode}</b></color>";
+            _lobbyUrl.text = string.IsNullOrEmpty(playerUrl)
                 ? "<color=#888888>Web 版を配信していません（Team3 > Build で作成）</color>"
-                : $"スマホで開く:  <color={UIFactory.Hex(UIFactory.Accent)}>{playerUrl}</color>";
+                : playerUrl;
             _chartsDirty = true;
             _pricesDirty = true;
             _newsDirty = true;
         }
 
-        private void OnDestroy() => Unbind();
+        private void OnDestroy()
+        {
+            Unbind();
+            if (_qrTexture != null) Destroy(_qrTexture);
+        }
 
         private void Unbind()
         {
@@ -84,39 +100,59 @@ namespace Team3.Game.UI
 
         private void Build(RectTransform root)
         {
-            var column = UIFactory.Rect("Column", root);
-            UIFactory.Stretch(column);
-            UIFactory.Vertical(column, 12, 20);
-
-            // ヘッダー: 参加コード・URL・人数・状態・進行ボタン
-            var header = UIFactory.Rect("Header", column);
-            UIFactory.Size(header, height: 96);
-            UIFactory.Horizontal(header, 24);
-            UIFactory.Size(UIFactory.Label(header, "参加コード", 28, TextAnchor.MiddleLeft, UIFactory.SubTextColor), width: 160);
-            _codeText = UIFactory.Size(UIFactory.Label(header, "", 72, TextAnchor.MiddleLeft, UIFactory.Accent), width: 340);
-            _codeText.horizontalOverflow = HorizontalWrapMode.Overflow;
-            _urlText = UIFactory.Size(UIFactory.Label(header, "", 30, TextAnchor.MiddleLeft), flexW: 1);
-            _playersText = UIFactory.Size(UIFactory.Label(header, "", 36, TextAnchor.MiddleRight), width: 220);
-            _phaseText = UIFactory.Size(UIFactory.Label(header, "", 44, TextAnchor.MiddleRight), width: 380);
-            _action = UIFactory.Size(UIFactory.Button(header, "", 36, UIFactory.Accent, OnAction), width: 300);
-            _actionLabel = UIFactory.ButtonLabel(_action);
-
-            // 本体: グラフ（左）とニュース（右）
-            var body = UIFactory.Rect("Body", column);
-            UIFactory.Size(body, flexH: 1);
-            UIFactory.Horizontal(body, 16);
+            // 画面のほぼ全部をグラフ（左）とニュース（右）に使う。見出し帯は置かず、状態はニュース欄の上に出す
+            var body = UIFactory.Rect("Body", root);
+            UIFactory.Stretch(body);
+            UIFactory.Horizontal(body, 10, 10);
 
             _grid = UIFactory.Rect("Charts", body);
             UIFactory.Size(_grid, flexW: 1);
-            UIFactory.Vertical(_grid, 14).childForceExpandHeight = true;
+            UIFactory.Vertical(_grid, 10).childForceExpandHeight = true;
 
             var right = UIFactory.Rect("News", body);
-            UIFactory.Size(right, width: 600);
-            UIFactory.Vertical(right, 8);
-            UIFactory.Size(UIFactory.Label(right, "ニュース", 36, TextAnchor.MiddleLeft, UIFactory.SubTextColor), height: 56);
+            UIFactory.Size(right, width: 560);
+            UIFactory.Vertical(right, 6);
+
+            var status = UIFactory.Rect("Status", right);
+            UIFactory.Size(status, height: 64);
+            UIFactory.Horizontal(status, 12);
+            _phaseText = UIFactory.Size(UIFactory.Label(status, "", 44, TextAnchor.MiddleLeft), flexW: 1);
+            _playersText = UIFactory.Size(UIFactory.Label(status, "", 30, TextAnchor.MiddleRight, UIFactory.SubTextColor), width: 180);
+
+            _action = UIFactory.Size(UIFactory.Button(right, "", 40, UIFactory.Accent, OnAction), height: 100);
+            _actionLabel = UIFactory.ButtonLabel(_action);
+
             _news = UIFactory.ScrollText(right, 32, out var newsRoot);
             UIFactory.Size(newsRoot, flexH: 1);
             _news.lineSpacing = 1.15f;
+
+            BuildLobbyPanel(root);
+        }
+
+        /// <summary>参加受付中に出す、QR コード・参加コード・人数・取引開始ボタンの大きなパネル。</summary>
+        private void BuildLobbyPanel(RectTransform root)
+        {
+            _lobby = UIFactory.Panel("Lobby", root, UIFactory.Background);
+            UIFactory.Stretch(_lobby.rectTransform);
+            var row = UIFactory.Horizontal(_lobby.rectTransform, 60, 60);
+            row.childAlignment = TextAnchor.MiddleCenter;
+            row.childForceExpandHeight = false;
+
+            _qrImage = UIFactory.Rect("QR", _lobby.transform).gameObject.AddComponent<RawImage>();
+            UIFactory.Size(_qrImage, height: 760, width: 760);
+
+            var info = UIFactory.Rect("Info", _lobby.transform);
+            UIFactory.Size(info, height: 760, flexW: 1);
+            var col = UIFactory.Vertical(info, 24);
+            col.childAlignment = TextAnchor.MiddleLeft;
+
+            UIFactory.Size(UIFactory.Label(info, "参加受付中", 44, TextAnchor.MiddleLeft, UIFactory.SubTextColor), height: 70);
+            UIFactory.Size(UIFactory.Label(info, "スマホのカメラで QR コードを読み取って参加してください", 52, TextAnchor.MiddleLeft), height: 150);
+            _lobbyCode = UIFactory.Size(UIFactory.Label(info, "", 56, TextAnchor.MiddleLeft), height: 90);
+            _lobbyUrl = UIFactory.Size(UIFactory.Label(info, "", 28, TextAnchor.MiddleLeft, UIFactory.SubTextColor), height: 50);
+            _lobbyUrl.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _lobbyPlayers = UIFactory.Size(UIFactory.Label(info, "", 64, TextAnchor.MiddleLeft, UIFactory.Accent), height: 110);
+            UIFactory.Size(UIFactory.Button(info, "取引開始", 52, Color.Lerp(UIFactory.Up, Color.black, 0.25f), OnAction), height: 140, width: 560);
         }
 
         private void RebuildCharts()
@@ -125,23 +161,18 @@ namespace Team3.Game.UI
             _charts.Clear();
             if (_state == null || !_state.HasMarketInfo) return;
 
+            // 2 段に分け、各段のグラフは横いっぱいに広げる（空きマスを作らない）。例: 5 銘柄なら 3 + 2
             int count = _state.AssetCount;
-            int columns = count <= 4 ? 2 : 3;
-            int rows = Mathf.CeilToInt(count / (float)columns);
-            for (int r = 0; r < rows; r++)
+            int rows = count <= 3 ? 1 : 2;
+            int perRow = Mathf.CeilToInt(count / (float)rows);
+            for (int r = 0, index = 0; r < rows; r++)
             {
                 var rowRt = UIFactory.Rect("Row" + r, _grid);
                 UIFactory.Size(rowRt, flexH: 1);
-                UIFactory.Horizontal(rowRt, 14).childForceExpandWidth = true;
-                for (int c = 0; c < columns; c++)
+                UIFactory.Horizontal(rowRt, 10).childForceExpandWidth = true;
+                for (int c = 0; c < perRow && index < count; c++, index++)
                 {
-                    int index = r * columns + c;
-                    if (index >= count)
-                    {
-                        UIFactory.Size(UIFactory.Rect("Empty", rowRt), flexW: 1);
-                        continue;
-                    }
-                    var chart = UIFactory.Size(ChartView.Create(rowRt, 34, 44), flexW: 1);
+                    var chart = UIFactory.Size(ChartView.Create(rowRt, 30, 40), flexW: 1);
                     chart.Bind(index, _session.Config != null ? _session.Config.GetAssetColor(index) : Color.white);
                     _charts.Add(chart);
                 }
@@ -172,6 +203,14 @@ namespace Team3.Game.UI
         {
             if (_session == null || _state == null || !_session.IsSpawned) return;
 
+            // デバッグ用: O キーで取引をすぐ終了する（エディタ・Development ビルドのみ）
+            if (Debug.isDebugBuild && _session.Phase.Value == GamePhase.Trading &&
+                Keyboard.current != null && Keyboard.current.oKey.wasPressedThisFrame)
+            {
+                Debug.Log("[HostScreen] O キーで取引を終了しました（デバッグ）");
+                _session.EndTrading();
+            }
+
             if (_chartsDirty && _state.HasMarketInfo)
             {
                 _chartsDirty = false;
@@ -188,14 +227,19 @@ namespace Team3.Game.UI
             switch (phase)
             {
                 case GamePhase.Lobby: UIFactory.SetText(_phaseText, "参加受付中"); break;
-                case GamePhase.Trading: UIFactory.SetText(_phaseText, "取引中  " + UIFactory.FormatTime(_session.RemainingSeconds)); break;
+                case GamePhase.Trading: UIFactory.SetText(_phaseText, "取引中 残り " + UIFactory.FormatTime(_session.RemainingSeconds)); break;
                 case GamePhase.Finished: UIFactory.SetText(_phaseText, "取引終了"); break;
                 default: UIFactory.SetText(_phaseText, "バトル"); break;
             }
 
-            bool showAction = phase == GamePhase.Lobby || phase == GamePhase.Finished;
+            // 参加受付中は QR のパネルを出し、それ以外は隠す
+            bool lobby = phase == GamePhase.Lobby;
+            UIFactory.SetActive(_lobby, lobby);
+            if (lobby) UIFactory.SetText(_lobbyPlayers, $"参加 {_session.ConnectedPlayers.Value} 人");
+
+            bool showAction = phase == GamePhase.Finished;
             UIFactory.SetActive(_action, showAction);
-            if (showAction) UIFactory.SetText(_actionLabel, phase == GamePhase.Lobby ? "取引開始" : "バトル開始");
+            if (showAction) UIFactory.SetText(_actionLabel, "バトル開始");
 
             _trendTimer -= Time.unscaledDeltaTime;
             if (_trendTimer <= 0)

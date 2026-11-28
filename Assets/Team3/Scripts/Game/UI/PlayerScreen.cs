@@ -37,6 +37,7 @@ namespace Team3.Game.UI
         private Image _overlay;
         private Text _overlayTitle;
         private Text _overlayBody;
+        private RadarChart _radar;
         private Button _overlayClose;
         private bool _resultsDismissed;
 
@@ -143,6 +144,7 @@ namespace Team3.Game.UI
             UIFactory.Stretch(_overlay.rectTransform);
             UIFactory.Vertical(_overlay.rectTransform, 20, 48);
             _overlayTitle = UIFactory.Size(UIFactory.Label(_overlay.transform, "", 56, TextAnchor.MiddleCenter), height: 120);
+            _radar = UIFactory.Size(RadarChart.Create(_overlay.transform), height: 640);
             _overlayBody = UIFactory.ScrollText(_overlay.transform, 34, out var scrollRoot);
             UIFactory.Size(scrollRoot, flexH: 1);
             _overlayClose = UIFactory.Size(UIFactory.Button(_overlay.transform, "グラフを見る", 36, UIFactory.PanelLight, () => _resultsDismissed = true), height: 110);
@@ -352,6 +354,30 @@ namespace Team3.Game.UI
             }
         }
 
+        /// <summary>
+        /// 5 つのパラメーターの保有数をレーダーチャートにする。外周は 100 個
+        /// （初期資金で 1 銘柄を全力で買える量）か、それを超えていれば最も多い保有数。
+        /// </summary>
+        private void UpdateRadar()
+        {
+            int n = _state.AssetCount;
+            int max = 100;
+            for (int i = 0; i < n; i++) max = Mathf.Max(max, _state.GetHolding(i));
+
+            var values = new float[n];
+            var labels = new string[n];
+            var colors = new Color[n];
+            var config = _session.Config;
+            for (int i = 0; i < n; i++)
+            {
+                int h = _state.GetHolding(i);
+                values[i] = h / (float)max;
+                labels[i] = $"<b>{_state.GetAssetName(i)}</b>\n{h} 個";
+                colors[i] = config != null ? config.GetAssetColor(i) : Color.white;
+            }
+            _radar.SetData(values, labels, colors);
+        }
+
         /// <summary>取引終了時に表示する、自分の戦闘能力値の一覧。</summary>
         private string StatSummary()
         {
@@ -378,6 +404,7 @@ namespace Team3.Game.UI
             {
                 UIFactory.SetActive(_overlay, true);
                 UIFactory.SetText(_overlayTitle, "接続中…");
+                UIFactory.SetActive(_radar, false);
                 UIFactory.SetText(_overlayBody, "");
                 UIFactory.SetActive(_overlayClose, false);
                 return;
@@ -388,8 +415,10 @@ namespace Team3.Game.UI
             if (!showSummary) return;
 
             UIFactory.SetActive(_overlayClose, true);
-            UIFactory.SetText(_overlayTitle, "取引終了");
-            UIFactory.SetText(_overlayBody, "あなたの戦闘能力\n\n" + StatSummary() + "\nバトル開始を待っています…");
+            UIFactory.SetActive(_radar, true);
+            UpdateRadar();
+            UIFactory.SetText(_overlayTitle, "取引終了  あなたのステータス");
+            UIFactory.SetText(_overlayBody, StatSummary() + "\nバトル開始を待っています…");
         }
     }
 }

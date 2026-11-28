@@ -22,10 +22,10 @@ namespace Team3.Game.UI
             var bg = UIFactory.Panel("Chart", parent, UIFactory.PanelColor);
             var view = bg.gameObject.AddComponent<ChartView>();
             var root = bg.rectTransform;
-            UIFactory.Vertical(root, 4, 12);
+            UIFactory.Vertical(root, 2, 8);
 
             var header = UIFactory.Rect("Header", root);
-            UIFactory.Size(header, height: priceSize + 12);
+            UIFactory.Size(header, height: priceSize + 6);
             UIFactory.Horizontal(header, 12);
             view._title = UIFactory.Label(header, "", titleSize, TextAnchor.MiddleLeft);
             UIFactory.Size(view._title, flexW: 1);
@@ -43,7 +43,7 @@ namespace Team3.Game.UI
 
             var chartRt = UIFactory.Rect("Line", body);
             UIFactory.Stretch(chartRt);
-            chartRt.offsetMax = new Vector2(-titleSize * 4, 0); // 右側に高値・安値ラベルの余白
+            chartRt.offsetMax = new Vector2(-titleSize * 3, 0); // 右側に高値・安値ラベルの余白
             chartRt.gameObject.AddComponent<CanvasRenderer>();
             view._chart = chartRt.gameObject.AddComponent<LineChart>();
             view._chart.raycastTarget = false;
