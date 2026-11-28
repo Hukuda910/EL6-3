@@ -8,8 +8,14 @@ namespace Team3.Market
         /// <summary>取引中。</summary>
         Trading = 1,
 
-        /// <summary>取引終了。最終的な数値（資産）が確定している。</summary>
+        /// <summary>取引終了。最終的な数値（保有数＝戦闘の能力値）が確定している。</summary>
         Finished = 2,
+
+        /// <summary>戦闘中。</summary>
+        Battle = 3,
+
+        /// <summary>戦闘の結果表示。</summary>
+        BattleResult = 4,
     }
 
     public enum TradeResult : byte

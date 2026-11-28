@@ -3,6 +3,7 @@
     "rootNamespace": "Team3.Game",
     "references": [
         "Team3.Market",
+        "Team3.Battle",
         "Unity.Netcode.Runtime",
         "Unity.Networking.Transport",
         "Unity.Collections",
