@@ -19,7 +19,6 @@ namespace Team3.Game.UI
         private const float FeedSeconds = 6f;
 
         public event Action NewRoundRequested;
-        public event Action QuitRequested;
 
         private bool _isHost;
 
@@ -82,7 +81,7 @@ namespace Team3.Game.UI
             UIFactory.Stretch(_countdown.rectTransform);
             _countdown.gameObject.AddComponent<Outline>().effectDistance = new Vector2(4, -4);
 
-            _catchingUp = UIFactory.Label(root, "Syncing battle...", 36, TextAnchor.MiddleCenter, Color.white);
+            _catchingUp = UIFactory.Label(root, "バトルを同期中…", 36, TextAnchor.MiddleCenter, Color.white);
             _catchingUp.rectTransform.anchorMin = new Vector2(0, 0.5f);
             _catchingUp.rectTransform.anchorMax = new Vector2(1, 0.5f);
             _catchingUp.rectTransform.sizeDelta = new Vector2(0, 80);
@@ -140,8 +139,7 @@ namespace Team3.Game.UI
             var buttons = UIFactory.Rect("HostButtons", _results.transform);
             UIFactory.Size(buttons, height: 100);
             UIFactory.Horizontal(buttons, 20).childForceExpandWidth = true;
-            UIFactory.Size(UIFactory.Button(buttons, "NEW ROUND", 34, UIFactory.Accent, () => NewRoundRequested?.Invoke()), flexW: 1);
-            UIFactory.Size(UIFactory.Button(buttons, "QUIT", 34, UIFactory.PanelLight, () => QuitRequested?.Invoke()), flexW: 1);
+            UIFactory.Size(UIFactory.Button(buttons, "次のラウンドへ", 34, UIFactory.Accent, () => NewRoundRequested?.Invoke()), flexW: 1);
             _hostButtons = buttons.gameObject;
         }
 
@@ -187,10 +185,10 @@ namespace Team3.Game.UI
         {
             string time = UIFactory.FormatTime(sim.TicksRemaining / (double)rate);
             string text = sim.Setup.Rule == BattleRule.BattleRoyale
-                ? $"BATTLE ROYALE   Alive {sim.AliveCount} / {sim.Tanks.Count}   {time}"
-                : $"DEATHMATCH   {time}";
+                ? $"バトルロイヤル   生存 {sim.AliveCount} / {sim.Tanks.Count}   残り {time}"
+                : $"デスマッチ   残り {time}";
             if (sim.Setup.Rule == BattleRule.BattleRoyale && sim.Tick >= sim.Setup.ShrinkStartTick && sim.ZoneHalfSize < sim.Setup.ArenaHalfSize)
-                text += "   <color=#ffcc66>ZONE SHRINKING</color>";
+                text += "   <color=#ffcc66>範囲縮小中</color>";
             UIFactory.SetText(_title, text);
         }
 
@@ -203,8 +201,8 @@ namespace Team3.Game.UI
                 if (e.Type != BattleEventType.Kill) continue;
                 string victim = sim.Tanks[e.Victim].Player.Name;
                 string text = e.Killer >= 0 && e.Killer != e.Victim
-                    ? $"{sim.Tanks[e.Killer].Player.Name} <color=#ff8888>x</color> {victim}"
-                    : $"{victim} was eliminated";
+                    ? $"{sim.Tanks[e.Killer].Player.Name} <color=#ff8888>が</color> {victim} <color=#ff8888>を撃破</color>"
+                    : $"{victim} が脱落";
                 _feedItems.Add((text, Time.unscaledTime));
             }
 
@@ -222,12 +220,12 @@ namespace Team3.Game.UI
         {
             if (local < 0 || local >= sim.Tanks.Count)
             {
-                UIFactory.SetText(_status, _isHost ? $"Bullets {sim.BulletCount}" : "Spectating");
+                UIFactory.SetText(_status, _isHost ? $"弾の数 {sim.BulletCount}" : "観戦中");
                 return;
             }
 
             var t = sim.Tanks[local];
-            string stats = $"Kills {t.Kills}" + (sim.Setup.Rule == BattleRule.Deathmatch ? $"   Deaths {t.Deaths}" : "");
+            string stats = $"撃破 {t.Kills}" + (sim.Setup.Rule == BattleRule.Deathmatch ? $"   被撃破 {t.Deaths}" : "");
             if (t.Alive)
             {
                 UIFactory.SetText(_status, $"HP {Mathf.CeilToInt(t.Hp.ToFloat())} / {Mathf.CeilToInt(t.MaxHp.ToFloat())}   {stats}");
@@ -235,11 +233,11 @@ namespace Team3.Game.UI
             else if (sim.Setup.Rule == BattleRule.Deathmatch)
             {
                 float wait = Mathf.Max(0, (t.RespawnTick - sim.Tick) / (float)rate);
-                UIFactory.SetText(_status, $"<color=#ff8888>Respawning in {wait:0.0}s</color>   {stats}");
+                UIFactory.SetText(_status, $"<color=#ff8888>復活まで {wait:0.0} 秒</color>   {stats}");
             }
             else
             {
-                UIFactory.SetText(_status, $"<color=#ff8888>ELIMINATED</color>  - spectating   {stats}");
+                UIFactory.SetText(_status, $"<color=#ff8888>脱落</color>  観戦中   {stats}");
             }
         }
 
@@ -250,14 +248,14 @@ namespace Team3.Game.UI
             _boardTimer = 0.5f;
 
             var ranking = sim.GetRanking();
-            var sb = new StringBuilder("<b>STANDINGS</b>\n");
+            var sb = new StringBuilder("<b>現在の順位</b>\n");
             for (int i = 0; i < ranking.Count && i < 15; i++)
             {
                 var r = ranking[i];
                 string extra = sim.Setup.Rule == BattleRule.Deathmatch
-                    ? $"K{r.Kills} D{r.Deaths}"
-                    : (r.Survived ? $"K{r.Kills}" : $"<color=#999999>out  K{r.Kills}</color>");
-                sb.AppendLine($"{r.Rank,2}. {r.Name}  {extra}");
+                    ? $"撃破{r.Kills} 被{r.Deaths}"
+                    : (r.Survived ? $"撃破{r.Kills}" : $"<color=#999999>脱落  撃破{r.Kills}</color>");
+                sb.AppendLine($"{r.Rank,2}位 {r.Name}  {extra}");
             }
             UIFactory.SetText(_board, sb.ToString());
         }
@@ -303,16 +301,16 @@ namespace Team3.Game.UI
                 bool me = r.PlayerId == localPlayerId && !_isHost;
                 if (me) myRank = r.Rank;
                 string detail = rule == BattleRule.Deathmatch
-                    ? $"Kills {r.Kills}  Deaths {r.Deaths}  DMG {r.Damage}"
-                    : $"Kills {r.Kills}  DMG {r.Damage}" + (r.Survived ? "  <color=#ffd54a>WINNER</color>" : "");
-                string line = $"{r.Rank,3}. {r.Name}    {detail}";
-                sb.AppendLine(me ? $"<color={UIFactory.Hex(UIFactory.Accent)}><b>{line}  (YOU)</b></color>" : line);
+                    ? $"撃破 {r.Kills}  被撃破 {r.Deaths}  与ダメージ {r.Damage}"
+                    : $"撃破 {r.Kills}  与ダメージ {r.Damage}" + (r.Survived ? "  <color=#ffd54a>生存</color>" : "");
+                string line = $"{r.Rank,3}位  {r.Name}    {detail}";
+                sb.AppendLine(me ? $"<color={UIFactory.Hex(UIFactory.Accent)}><b>{line}  (あなた)</b></color>" : line);
             }
 
-            string ruleName = rule == BattleRule.Deathmatch ? "DEATHMATCH" : "BATTLE ROYALE";
-            UIFactory.SetText(_resultsTitle, myRank > 0 ? $"{ruleName}  RESULT  #{myRank}" : $"{ruleName}  RESULT");
+            string ruleName = rule == BattleRule.Deathmatch ? "デスマッチ" : "バトルロイヤル";
+            UIFactory.SetText(_resultsTitle, myRank > 0 ? $"{ruleName}  結果  あなたは {myRank} 位" : $"{ruleName}  結果");
             UIFactory.SetText(_resultsBody, sb.ToString());
-            UIFactory.SetText(_resultsFooter, _isHost ? "" : "Waiting for the game master...");
+            UIFactory.SetText(_resultsFooter, _isHost ? "" : "進行役が次のラウンドを始めるのを待っています…");
         }
     }
 }

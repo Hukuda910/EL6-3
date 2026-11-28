@@ -160,7 +160,7 @@ namespace Team3.Game.Network
             var open = CurrentOpenPrices();
             OpenPricesRpc(open);
             LocalState.SetOpenPrices(open);
-            LocalState.AddNews("Trading started");
+            LocalState.AddNews(ClientMarketState.TradingStartedText);
         }
 
         /// <summary>フェーズを切り替える（サーバーのみ。戦闘フェーズは BattleSession が使う）。</summary>
@@ -196,7 +196,7 @@ namespace Team3.Game.Network
             foreach (var (chunk, offset) in Chunks(entries))
                 FinalResultsRpc(chunk, offset, entries.Length);
             LocalState.SetFinalResults(entries);
-            LocalState.AddNews("Trading finished");
+            LocalState.AddNews(ClientMarketState.TradingFinishedText);
             BroadcastLeaderboard();
 
             ServerTradingFinished?.Invoke(standings);
@@ -254,8 +254,8 @@ namespace Team3.Game.Network
 
             foreach (var e in events)
             {
-                MarketEventRpc(e.AssetIndex, (float)e.Percent);
-                LocalState.AddEvent(e.AssetIndex, (float)e.Percent);
+                MarketNewsRpc(e.Type, e.AssetIndex, (float)e.Percent, e.Volume);
+                LocalState.AddEvent(e.Type, e.AssetIndex, (float)e.Percent, e.Volume);
             }
         }
 
@@ -304,7 +304,7 @@ namespace Team3.Game.Network
 
             SendSnapshot(sender, key);
             LocalState.SetLeaderboard(ToEntries(_exchange.GetStandings(), int.MaxValue), 0, _exchange.Players.Count);
-            LocalState.AddNews(isNew ? $"{name} joined" : $"{name} reconnected");
+            LocalState.AddNews(isNew ? $"{name} さんが参加しました" : $"{name} さんが再接続しました");
             Debug.Log($"[MarketSession] {(isNew ? "join" : "rejoin")}: {name} (client {sender})");
             ServerPlayerRegistered?.Invoke(sender);
         }
@@ -320,7 +320,7 @@ namespace Team3.Game.Network
 
             // 資産は残しておき、同じキーで再接続したら引き継ぐ
             if (_exchange != null && _exchange.TryGetPortfolio(key, out var p))
-                LocalState.AddNews($"{p.DisplayName} left");
+                LocalState.AddNews($"{p.DisplayName} さんが切断しました");
         }
 
         /// <summary>参加・再接続・リセット時に、そのクライアントへ現在の状態を一式送る。</summary>
@@ -405,10 +405,10 @@ namespace Team3.Game.Network
         }
 
         [Rpc(SendTo.ClientsAndHost)]
-        private void MarketEventRpc(int assetIndex, float percent)
+        private void MarketNewsRpc(MarketEventType type, int assetIndex, float percent, long volume)
         {
             if (IsServer) return;
-            LocalState.AddEvent(assetIndex, percent);
+            LocalState.AddEvent(type, assetIndex, percent, volume);
         }
 
         [Rpc(SendTo.ClientsAndHost)]
@@ -416,7 +416,7 @@ namespace Team3.Game.Network
         {
             if (IsServer) return;
             LocalState.SetOpenPrices(openPrices);
-            LocalState.AddNews("Trading started");
+            LocalState.AddNews(ClientMarketState.TradingStartedText);
         }
 
         [Rpc(SendTo.ClientsAndHost)]
@@ -542,7 +542,7 @@ namespace Team3.Game.Network
         {
             name = (name ?? "").Trim().Replace("\n", "").Replace("\r", "");
             if (name.Length > MaxNameLength) name = name.Substring(0, MaxNameLength);
-            return name.Length > 0 ? name : "Player" + fallbackNumber;
+            return name.Length > 0 ? name : "プレイヤー" + fallbackNumber;
         }
     }
 }

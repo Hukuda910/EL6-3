@@ -17,6 +17,10 @@ namespace Team3.Market
         private readonly Dictionary<string, Portfolio> _players = new Dictionary<string, Portfolio>();
         private readonly List<Portfolio> _playerOrder = new List<Portfolio>();
         private readonly List<MarketEvent> _tickEvents = new List<MarketEvent>();
+        private readonly List<(long tick, int asset, double percent)> _scheduledShocks = new List<(long, int, double)>();
+        private readonly Queue<(long tick, long[] net)> _flowHistory = new Queue<(long, long[])>();
+        private long _nextCommentaryTick;
+        private int _commentaryRotation;
         private readonly Random _rng;
 
         public Exchange(MarketSettings settings, IReadOnlyList<AssetProfile> assets)
@@ -120,6 +124,17 @@ namespace Team3.Market
             foreach (var asset in _assets)
                 asset.Step(dt, _rng);
 
+            // 予定していた急変動を起こす
+            for (int i = _scheduledShocks.Count - 1; i >= 0; i--)
+            {
+                var s = _scheduledShocks[i];
+                if (s.tick > TickCount) continue;
+                _scheduledShocks.RemoveAt(i);
+                _assets[s.asset].ApplyShock(s.percent);
+                _tickEvents.Add(new MarketEvent { Tick = TickCount, Type = MarketEventType.Shock, AssetIndex = s.asset, Percent = s.percent });
+            }
+
+            // 新しい急変動を決める（多くは噂を流してから少し後に起こす）
             double eventChance = _settings.EventsPerMinute * dt / 60.0;
             if (_rng.NextDouble() < eventChance)
             {
@@ -128,14 +143,119 @@ namespace Team3.Market
                                     (_settings.EventMaxPercent - _settings.EventMinPercent) * _rng.NextDouble())
                                    * Math.Max(0, _assets[index].Profile.EventSensitivity);
                 double percent = _rng.NextDouble() < 0.5 ? -magnitude : magnitude;
-                _assets[index].ApplyShock(percent);
-                _tickEvents.Add(new MarketEvent { Tick = TickCount, AssetIndex = index, Percent = percent });
+
+                if (_rng.NextDouble() < _settings.RumorChance)
+                {
+                    double lead = _settings.RumorLeadMinSeconds +
+                                  (_settings.RumorLeadMaxSeconds - _settings.RumorLeadMinSeconds) * _rng.NextDouble();
+                    long at = TickCount + Math.Max(1, (long)Math.Round(lead / dt));
+                    _scheduledShocks.Add((at, index, percent));
+                    bool truthful = _rng.NextDouble() < _settings.RumorAccuracy;
+                    double hint = (percent >= 0) == truthful ? 1 : -1;
+                    _tickEvents.Add(new MarketEvent { Tick = TickCount, Type = MarketEventType.Rumor, AssetIndex = index, Percent = hint });
+                }
+                else
+                {
+                    _assets[index].ApplyShock(percent);
+                    _tickEvents.Add(new MarketEvent { Tick = TickCount, Type = MarketEventType.Shock, AssetIndex = index, Percent = percent });
+                }
             }
 
             foreach (var asset in _assets)
                 asset.RecordHistory();
 
+            RecordFlow();
+            AddCommentary();
             return _tickEvents;
+        }
+
+        // ---------------------------------------------------------------- commentary (市況・需給ニュース)
+
+        private int WindowTicks => Math.Max(1, (int)Math.Round(_settings.CommentaryWindowSeconds / _settings.TickSeconds));
+
+        private void RecordFlow()
+        {
+            var net = new long[_assets.Length];
+            for (int i = 0; i < net.Length; i++) net[i] = _assets[i].VolumeBought - _assets[i].VolumeSold;
+            _flowHistory.Enqueue((TickCount, net));
+            while (_flowHistory.Count > 1 && TickCount - _flowHistory.Peek().tick > WindowTicks) _flowHistory.Dequeue();
+        }
+
+        /// <summary>直近の買い越し数量（負なら売り越し）。</summary>
+        public long GetRecentNetFlow(int assetIndex)
+        {
+            if (_flowHistory.Count == 0) return 0;
+            var oldest = _flowHistory.Peek().net;
+            var a = _assets[assetIndex];
+            return (a.VolumeBought - a.VolumeSold) - oldest[assetIndex];
+        }
+
+        /// <summary>直近（CommentaryWindowSeconds）の価格変化率。</summary>
+        public double GetRecentChange(int assetIndex)
+        {
+            var history = _assets[assetIndex].History;
+            int n = history.Count;
+            if (n < 2) return 0;
+            int back = Math.Min(n - 1, WindowTicks);
+            float then = history[n - 1 - back];
+            return then > 0 ? history[n - 1] / then - 1.0 : 0;
+        }
+
+        /// <summary>
+        /// 一定間隔で、いちばん話題になる銘柄の市況（値動きの傾向）か需給（売買の偏り）のニュースを出す。
+        /// </summary>
+        private void AddCommentary()
+        {
+            int interval = Math.Max(1, (int)Math.Round(_settings.CommentaryIntervalSeconds / _settings.TickSeconds));
+            if (_nextCommentaryTick == 0) _nextCommentaryTick = TickCount + interval;
+            if (TickCount < _nextCommentaryTick) return;
+            _nextCommentaryTick = TickCount + interval;
+            _commentaryRotation++;
+
+            // 需給: 買い・売りがいちばん偏っている銘柄（参加者の総資金に対して目立つ量のとき）
+            int flowAsset = -1;
+            double flowScore = 0;
+            for (int i = 0; i < _assets.Length; i++)
+            {
+                double value = Math.Abs(GetRecentNetFlow(i)) * _assets[i].Price;
+                if (value > flowScore)
+                {
+                    flowScore = value;
+                    flowAsset = i;
+                }
+            }
+            bool flowNotable = flowAsset >= 0 && flowScore >= _settings.StartingCash * Math.Max(1, _playerOrder.Count) * 0.05;
+
+            // 市況: 直近でいちばん大きく動いた銘柄
+            int trendAsset = -1;
+            double trendAbs = 0;
+            for (int i = 0; i < _assets.Length; i++)
+            {
+                double c = Math.Abs(GetRecentChange(i));
+                if (c > trendAbs)
+                {
+                    trendAbs = c;
+                    trendAsset = i;
+                }
+            }
+            bool trendNotable = trendAsset >= 0 && trendAbs >= _settings.TrendNewsThreshold;
+
+            // 両方あれば交互に出す
+            bool useFlow = flowNotable && (!trendNotable || _commentaryRotation % 2 == 0);
+            if (useFlow)
+            {
+                _tickEvents.Add(new MarketEvent
+                {
+                    Tick = TickCount, Type = MarketEventType.Flow, AssetIndex = flowAsset, Volume = GetRecentNetFlow(flowAsset),
+                });
+            }
+            else if (trendNotable)
+            {
+                _tickEvents.Add(new MarketEvent
+                {
+                    Tick = TickCount, Type = MarketEventType.Trend, AssetIndex = trendAsset, Percent = GetRecentChange(trendAsset),
+                });
+            }
         }
 
         /// <summary>イベントの対象銘柄を選ぶ。効きやすさ 0 の銘柄は選ばない。</summary>
@@ -152,6 +272,9 @@ namespace Team3.Market
         {
             IsTradingOpen = false;
             TickCount = 0;
+            _scheduledShocks.Clear();
+            _flowHistory.Clear();
+            _nextCommentaryTick = 0;
             foreach (var asset in _assets) asset.Reset();
             foreach (var p in _playerOrder) p.ResetTo(_settings.StartingCash);
         }

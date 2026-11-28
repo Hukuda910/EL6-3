@@ -29,6 +29,8 @@ namespace Team3.Game.UI
         {
             get
             {
+                // 日本語を表示するため同梱の Noto Sans JP を使う（WebGL では端末のフォントを使えない）
+                if (_font == null) _font = Resources.Load<Font>("Fonts/NotoSansJP");
                 if (_font == null) _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 return _font;
             }
@@ -223,6 +225,32 @@ namespace Team3.Game.UI
             scroll.viewport = viewport;
             scroll.content = content;
             return text;
+        }
+
+        /// <summary>QR コードの画像（周りに 4 マスの白い余白付き）。くっきり見えるよう補間しない。</summary>
+        public static Texture2D QrTexture(string text)
+        {
+            var qr = QrCode.Encode(text, QrCode.Ecc.Medium);
+            const int quiet = 4;
+            int size = qr.Size + quiet * 2;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+            var pixels = new Color32[size * size];
+            var white = new Color32(255, 255, 255, 255);
+            var black = new Color32(0, 0, 0, 255);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                // テクスチャは下から上なので、QR の行を上下反転して書く
+                bool dark = qr.Get(x - quiet, size - 1 - y - quiet);
+                pixels[y * size + x] = dark ? black : white;
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply();
+            return tex;
         }
 
         public static void SetActive(Component c, bool active)
