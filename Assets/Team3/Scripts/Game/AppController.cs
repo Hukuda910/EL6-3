@@ -64,10 +64,8 @@ namespace Team3.Game
             _connect.HostRelayRequested += () => Run(HostRelay);
             _connect.LocalHostRequested += () => Run(HostLocal);
             _connect.LocalJoinRequested += (name, address) => Run(() => JoinLocal(name, address));
-            _host.StopRequested += () => NetworkConnector.Shutdown();
             _host.StartBattleRequested += () => BattleSession.Instance?.StartBattle();
             _battleHud.NewRoundRequested += () => _session.ResetRound();
-            _battleHud.QuitRequested += () => NetworkConnector.Shutdown();
 
             NetworkManager.Singleton.OnClientStopped += OnClientStopped;
             NetworkManager.Singleton.OnServerStopped += OnServerStopped;
@@ -89,7 +87,7 @@ namespace Team3.Game
         private async Task JoinRelay(string name, string code)
         {
             MarketSession.LocalPlayerName = name;
-            _connect.SetStatus("Connecting...");
+            _connect.SetStatus("接続中…");
             await NetworkConnector.JoinRelayAsync(code);
             ShowPlayer();
         }
@@ -104,7 +102,7 @@ namespace Team3.Game
 
         private async Task HostRelay()
         {
-            _connect.SetStatus("Creating game...");
+            _connect.SetStatus("ゲームを作成中…");
             string code = await NetworkConnector.StartRelayServerAsync();
             // 公開 URL（GitHub Pages）があればそれを案内し、無ければ同じ Wi-Fi 向けに進行役 PC から配信する
             string publicUrl = _session.Config != null ? _session.Config.PlayerWebUrl?.Trim() : null;
@@ -153,7 +151,7 @@ namespace Team3.Game
             {
                 Debug.LogException(e);
                 NetworkConnector.Shutdown();
-                ShowConnect("Failed: " + e.Message, true);
+                ShowConnect("失敗しました: " + e.Message, true);
             }
             finally
             {
@@ -169,14 +167,14 @@ namespace Team3.Game
             if (_mode == Mode.Player)
             {
                 string reason = NetworkManager.Singleton.DisconnectReason;
-                ShowConnect(string.IsNullOrEmpty(reason) ? "Disconnected. Enter the code again to rejoin." : "Disconnected: " + reason, true);
+                ShowConnect(string.IsNullOrEmpty(reason) ? "切断されました。同じコードで参加し直すと続きから遊べます" : "切断されました: " + reason, true);
             }
         }
 
         private void OnServerStopped(bool wasHost)
         {
             StopWebServer();
-            if (_mode == Mode.Host) ShowConnect("Game closed.");
+            if (_mode == Mode.Host) ShowConnect("ゲームを終了しました");
         }
 
         // ---------------------------------------------------------------- screens

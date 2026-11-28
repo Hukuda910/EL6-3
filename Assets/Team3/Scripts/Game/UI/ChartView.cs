@@ -5,13 +5,14 @@ using UnityEngine.UI;
 namespace Team3.Game.UI
 {
     /// <summary>
-    /// 1 銘柄分のグラフパネル（銘柄名・現在値・騰落率・高値安値ラベル付き）。
+    /// 1 銘柄分のグラフパネル（銘柄名・現在値・騰落率・補足行・高値安値ラベル付き）。
     /// </summary>
     public class ChartView : MonoBehaviour
     {
         private LineChart _chart;
         private Text _title;
         private Text _price;
+        private Text _subtitle;
         private Text _max;
         private Text _min;
         private int _asset = -1;
@@ -30,6 +31,11 @@ namespace Team3.Game.UI
             UIFactory.Size(view._title, flexW: 1);
             view._price = UIFactory.Label(header, "", priceSize, TextAnchor.MiddleRight);
             UIFactory.Size(view._price, flexW: 2);
+
+            // 補足行（対応する能力値・保有数・売買の傾向など）
+            int subSize = Mathf.Max(16, titleSize * 3 / 4);
+            view._subtitle = UIFactory.Size(UIFactory.Label(root, "", subSize, TextAnchor.MiddleLeft, UIFactory.SubTextColor), height: subSize + 10);
+            view._subtitle.horizontalOverflow = HorizontalWrapMode.Overflow;
 
             var body = UIFactory.Rect("Body", root);
             UIFactory.Size(body, flexH: 1);
@@ -59,6 +65,8 @@ namespace Team3.Game.UI
             _chart.LineColor = color;
             _title.color = color;
         }
+
+        public void SetSubtitle(string text) => UIFactory.SetText(_subtitle, text ?? "");
 
         public void Refresh(ClientMarketState state)
         {

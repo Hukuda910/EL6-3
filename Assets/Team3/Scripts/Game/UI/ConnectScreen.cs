@@ -59,15 +59,16 @@ namespace Team3.Game.UI
             var layout = UIFactory.Vertical(column, 24, 0);
             layout.childAlignment = TextAnchor.MiddleCenter;
 
-            UIFactory.Size(UIFactory.Label(column, "MARKET GAME", 80, TextAnchor.MiddleCenter), height: 140);
-            UIFactory.Size(UIFactory.Label(column, "Buy and sell numbers on the market.", 32, TextAnchor.MiddleCenter, UIFactory.SubTextColor), height: 60);
+            UIFactory.Size(UIFactory.Label(column, "マーケットバトル", 80, TextAnchor.MiddleCenter), height: 140);
+            UIFactory.Size(UIFactory.Label(column, "能力値を売り買いして、最終決戦に挑もう", 32, TextAnchor.MiddleCenter, UIFactory.SubTextColor), height: 60);
 
-            UIFactory.Size(UIFactory.Label(column, "Name", 32), height: 44);
-            _name = UIFactory.Size(UIFactory.Input(column, "Your name", 44), height: 110);
+            UIFactory.Size(UIFactory.Label(column, "名前", 32), height: 44);
+            _name = UIFactory.Size(UIFactory.Input(column, "名前を入力", 44), height: 110);
             _name.characterLimit = 16;
             _name.text = PlayerPrefs.GetString(PrefName, "");
+            WebTextInput.Attach(_name, "名前を入力してください（16文字まで）");
 
-            UIFactory.Size(UIFactory.Label(column, "Join code", 32), height: 44);
+            UIFactory.Size(UIFactory.Label(column, "参加コード", 32), height: 44);
             _code = UIFactory.Size(UIFactory.Input(column, "ABC123", 44), height: 110);
             _code.characterLimit = 12;
             _code.characterValidation = InputField.CharacterValidation.Alphanumeric;
@@ -75,22 +76,22 @@ namespace Team3.Game.UI
             string urlCode = GetQueryParameter(Application.absoluteURL, "code");
             if (!string.IsNullOrEmpty(urlCode)) _code.text = urlCode.ToUpperInvariant();
 
-            var join = UIFactory.Size(UIFactory.Button(column, "JOIN", 48, UIFactory.Accent, OnJoin), height: 140);
+            var join = UIFactory.Size(UIFactory.Button(column, "参加する", 48, UIFactory.Accent, OnJoin), height: 140);
 
             _status = UIFactory.Size(UIFactory.Label(column, "", 30, TextAnchor.MiddleCenter, UIFactory.SubTextColor), height: 110);
 
 #if !UNITY_WEBGL || UNITY_EDITOR
-            UIFactory.Size(UIFactory.Label(column, "Game master (PC)", 30, TextAnchor.MiddleLeft, UIFactory.SubTextColor), height: 44);
-            var host = UIFactory.Size(UIFactory.Button(column, "HOST GAME (Relay)", 38, UIFactory.PanelLight, () => HostRelayRequested?.Invoke()), height: 110);
+            UIFactory.Size(UIFactory.Label(column, "進行役（PC）", 30, TextAnchor.MiddleLeft, UIFactory.SubTextColor), height: 44);
+            var host = UIFactory.Size(UIFactory.Button(column, "ゲームを主催する（Relay）", 38, UIFactory.PanelLight, () => HostRelayRequested?.Invoke()), height: 110);
 
-            UIFactory.Size(UIFactory.Label(column, "Development (no Relay)", 30, TextAnchor.MiddleLeft, UIFactory.SubTextColor), height: 44);
+            UIFactory.Size(UIFactory.Label(column, "開発用（Relay なし）", 30, TextAnchor.MiddleLeft, UIFactory.SubTextColor), height: 44);
             var devRow = UIFactory.Rect("DevRow", column);
             UIFactory.Size(devRow, height: 100);
             UIFactory.Horizontal(devRow, 16).childForceExpandWidth = true;
             _address = UIFactory.Size(UIFactory.Input(devRow, "127.0.0.1", 34), flexW: 2);
             _address.text = PlayerPrefs.GetString(PrefAddress, "127.0.0.1");
-            var localHost = UIFactory.Size(UIFactory.Button(devRow, "LOCAL HOST", 30, UIFactory.PanelLight, () => LocalHostRequested?.Invoke()), flexW: 1);
-            var localJoin = UIFactory.Size(UIFactory.Button(devRow, "LOCAL JOIN", 30, UIFactory.PanelLight, OnLocalJoin), flexW: 1);
+            var localHost = UIFactory.Size(UIFactory.Button(devRow, "ローカル主催", 30, UIFactory.PanelLight, () => LocalHostRequested?.Invoke()), flexW: 1);
+            var localJoin = UIFactory.Size(UIFactory.Button(devRow, "ローカル参加", 30, UIFactory.PanelLight, OnLocalJoin), flexW: 1);
             _buttons = new[] { join, host, localHost, localJoin };
 #else
             _buttons = new[] { join };
@@ -132,12 +133,12 @@ namespace Team3.Game.UI
             string code = _code.text.Trim().ToUpperInvariant();
             if (name.Length == 0)
             {
-                SetStatus("Please enter your name.", true);
+                SetStatus("名前を入力してください", true);
                 return;
             }
             if (code.Length == 0)
             {
-                SetStatus("Please enter the join code.", true);
+                SetStatus("参加コードを入力してください", true);
                 return;
             }
             PlayerPrefs.SetString(PrefName, name);
@@ -151,7 +152,7 @@ namespace Team3.Game.UI
             string name = _name.text.Trim();
             if (name.Length == 0)
             {
-                SetStatus("Please enter your name.", true);
+                SetStatus("名前を入力してください", true);
                 return;
             }
             string address = _address != null ? _address.text.Trim() : "127.0.0.1";

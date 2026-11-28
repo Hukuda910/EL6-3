@@ -29,6 +29,8 @@ namespace Team3.Game.UI
         {
             get
             {
+                // 日本語を表示するため同梱の Noto Sans JP を使う（WebGL では端末のフォントを使えない）
+                if (_font == null) _font = Resources.Load<Font>("Fonts/NotoSansJP");
                 if (_font == null) _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 return _font;
             }

@@ -25,35 +25,35 @@ MonoBehaviour:
     MinPrice: 1
     Seed: 0
   Assets:
-  - Name: BODY
+  - Name: "耐久"
     InitialPrice: 100
     TrendVolatility: 0.003
     NoiseVolatility: 0.005
     MeanReversion: 0.05
     Liquidity: 30000
     EventSensitivity: 1
-  - Name: MOTION
+  - Name: "機動"
     InitialPrice: 100
     TrendVolatility: 0.004
     NoiseVolatility: 0.006
     MeanReversion: 0.05
     Liquidity: 25000
     EventSensitivity: 1
-  - Name: POWER
+  - Name: "火力"
     InitialPrice: 100
     TrendVolatility: 0.005
     NoiseVolatility: 0.008
     MeanReversion: 0.05
     Liquidity: 20000
     EventSensitivity: 1.2
-  - Name: GUN
+  - Name: "砲術"
     InitialPrice: 100
     TrendVolatility: 0.004
     NoiseVolatility: 0.007
     MeanReversion: 0.05
     Liquidity: 25000
     EventSensitivity: 1
-  - Name: SIZE
+  - Name: "体格"
     InitialPrice: 100
     TrendVolatility: 0.003
     NoiseVolatility: 0.005

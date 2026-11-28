@@ -42,7 +42,7 @@ namespace Team3.EditorTools
             }
             else if (!HasDefaultAssetNames(config) &&
                      EditorUtility.DisplayDialog("Team3",
-                         "MarketConfig の銘柄が、戦闘パラメーター用の 5 銘柄（BODY / MOTION / POWER / GUN / SIZE）と違います。\n" +
+                         "MarketConfig の銘柄が、戦闘パラメーター用の 5 銘柄（耐久 / 機動 / 火力 / 砲術 / 体格）と違います。\n" +
                          "既定の 5 銘柄に置き換えますか？（他の設定はそのまま）", "置き換える", "そのまま"))
             {
                 config.Assets = MarketConfig.DefaultAssets();

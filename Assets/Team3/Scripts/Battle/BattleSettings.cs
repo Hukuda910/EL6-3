@@ -162,19 +162,19 @@ namespace Team3.Battle
         {
             switch (stat)
             {
-                case StatType.MaxHp: return "Max HP";
-                case StatType.RamDamage: return "Ram DMG";
-                case StatType.MoveSpeed: return "Speed";
-                case StatType.Defense: return "Defense";
-                case StatType.KnockbackResist: return "KB Resist";
-                case StatType.BulletDamage: return "Bullet DMG";
-                case StatType.Range: return "Range";
-                case StatType.BulletKnockback: return "Bullet KB";
-                case StatType.BulletSpeed: return "Bullet SPD";
-                case StatType.FireRate: return "Fire Rate";
-                case StatType.BarrelTurnSpeed: return "Turn SPD";
-                case StatType.BodySize: return "Size";
-                case StatType.BulletHp: return "Bullet HP";
+                case StatType.MaxHp: return "最大体力";
+                case StatType.RamDamage: return "体当たり";
+                case StatType.MoveSpeed: return "移動速度";
+                case StatType.Defense: return "防御力";
+                case StatType.KnockbackResist: return "反動抑制";
+                case StatType.BulletDamage: return "弾の威力";
+                case StatType.Range: return "射程距離";
+                case StatType.BulletKnockback: return "反動強化";
+                case StatType.BulletSpeed: return "弾速";
+                case StatType.FireRate: return "連射速度";
+                case StatType.BarrelTurnSpeed: return "旋回速度";
+                case StatType.BodySize: return "球のサイズ";
+                case StatType.BulletHp: return "弾の体力";
                 default: return stat.ToString();
             }
         }
