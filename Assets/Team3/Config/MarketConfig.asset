@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 549998db41536614fbc5749aa3cbafd4, type: 3}
+  m_Name: MarketConfig
+  m_EditorClassIdentifier: Team3.Game::Team3.Game.MarketConfig
+  Settings:
+    TickSeconds: 0.5
+    HistoryLength: 600
+    StartingCash: 10000
+    SpreadRate: 0.003
+    PermanentImpactRatio: 0.35
+    EventsPerMinute: 0.6
+    EventMinPercent: 0.04
+    EventMaxPercent: 0.15
+    MaxOrderQuantity: 1000
+    MinPrice: 1
+    Seed: 0
+  Assets:
+  - Name: ALPHA
+    InitialPrice: 100
+    TrendVolatility: 0.002
+    NoiseVolatility: 0.003
+    MeanReversion: 0.05
+    Liquidity: 40000
+    EventSensitivity: 0.5
+  - Name: BRAVO
+    InitialPrice: 50
+    TrendVolatility: 0.004
+    NoiseVolatility: 0.006
+    MeanReversion: 0.05
+    Liquidity: 25000
+    EventSensitivity: 1
+  - Name: CHARLIE
+    InitialPrice: 200
+    TrendVolatility: 0.003
+    NoiseVolatility: 0.009
+    MeanReversion: 0.05
+    Liquidity: 30000
+    EventSensitivity: 1
+  - Name: DELTA
+    InitialPrice: 20
+    TrendVolatility: 0.006
+    NoiseVolatility: 0.01
+    MeanReversion: 0.05
+    Liquidity: 15000
+    EventSensitivity: 1.5
+  AssetColors:
+  - {r: 0.3, g: 0.69, b: 0.96, a: 1}
+  - {r: 0.98, g: 0.62, b: 0.25, a: 1}
+  - {r: 0.45, g: 0.84, b: 0.45, a: 1}
+  - {r: 0.93, g: 0.4, b: 0.55, a: 1}
+  - {r: 0.7, g: 0.55, b: 0.95, a: 1}
+  - {r: 0.95, g: 0.85, b: 0.3, a: 1}
+  DefaultTradingSeconds: 600
+  MaxPlayers: 50
+  LeaderboardInterval: 2
